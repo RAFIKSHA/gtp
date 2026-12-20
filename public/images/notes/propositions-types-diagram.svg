@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 185" width="900" height="185" role="img" aria-labelledby="title desc">
+  <title id="title">Types of Propositions</title>
+  <desc id="desc">Three boxes: Proposition (Declarative, T or F), Atomic (No logical connective), and Compound (Uses logical connectives).</desc>
+  <defs>
+    <style>
+      .box { fill: #EEF4FC; stroke: #4A78B8; stroke-width: 2.2; }
+      .heading { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #1B365D; }
+      .body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 16.5px; font-weight: 500; fill: #25364A; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="900" height="185" fill="transparent"/>
+
+  <!-- Box 1: Proposition -->
+  <rect x="20" y="20" width="265" height="145" rx="16" ry="16" class="box"/>
+  <text x="46" y="64" class="heading">Proposition</text>
+  <text x="46" y="99" class="body">Declarative</text>
+  <text x="46" y="130" class="body">T or F</text>
+
+  <!-- Connector arrow 1 -->
+  <path d="M 290 92 L 312 92" stroke="#4A78B8" stroke-width="2.2" fill="none"/>
+  <polygon points="312,86 322,92 312,98" fill="#4A78B8"/>
+
+  <!-- Box 2: Atomic -->
+  <rect x="325" y="20" width="265" height="145" rx="16" ry="16" class="box"/>
+  <text x="351" y="64" class="heading">Atomic</text>
+  <text x="351" y="99" class="body">No logical</text>
+  <text x="351" y="130" class="body">connective</text>
+
+  <!-- Connector arrow 2 -->
+  <path d="M 595 92 L 610 92" stroke="#4A78B8" stroke-width="2.2" stroke-dasharray="4 3" fill="none"/>
+
+  <!-- Box 3: Compound -->
+  <rect x="615" y="20" width="265" height="145" rx="16" ry="16" class="box"/>
+  <text x="641" y="64" class="heading">Compound</text>
+  <text x="641" y="99" class="body">Uses logical</text>
+  <text x="641" y="130" class="body">connectives</text>
+</svg>

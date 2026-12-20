@@ -33,15 +33,43 @@ export interface EvaluationResult {
   attempt_id: string;
 }
 
+export interface TopicDiagram {
+  url: string;
+  alt: string;
+  caption?: string;
+}
+
 export interface TopicItem {
   id: number;
   name: string;
   slug: string;
   order_index: number;
+  summary?: string;
   concept_notes: string;
+  quick_revision?: string;
+  diagrams?: TopicDiagram[];
   is_active: boolean;
+  is_published?: boolean;
   questions_count: number;
   is_completed?: boolean;
+  updated_at?: string;
+}
+
+export interface TopicDetailResponse extends TopicItem {
+  subject: {
+    id: number;
+    name: string;
+    slug: string;
+    code: string;
+    branch_code: string | null;
+    branch_name: string | null;
+    paper_code: string | null;
+    total_topics: number;
+    completed_topics: number;
+  };
+  topic_position: number;
+  previous_topic: { id: number; name: string; slug: string } | null;
+  next_topic: { id: number; name: string; slug: string } | null;
 }
 
 export interface SubjectItem {

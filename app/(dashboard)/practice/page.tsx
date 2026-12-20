@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
 import {
   CheckSquare,
@@ -28,18 +30,28 @@ import {
 } from "@/lib/api/questions";
 import type { QuestionListItem, SubjectItem, EvaluationResult } from "@/types/question";
 
-export default function PracticePage() {
+function PracticeContent() {
+  const searchParams = useSearchParams();
+  const initialSubject = searchParams.get("subject") || "";
+  const initialTopic = searchParams.get("topic") || "";
+
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
   const [questions, setQuestions] = useState<QuestionListItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  // Filters
-  const [selectedSubject, setSelectedSubject] = useState<string>("");
-  const [selectedTopic, setSelectedTopic] = useState<string>("");
+  // Filters (initialized from URL query parameters)
+  const [selectedSubject, setSelectedSubject] = useState<string>(initialSubject);
+  const [selectedTopic, setSelectedTopic] = useState<string>(initialTopic);
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>("ALL");
+
+  // Sync filters when navigating directly via URL query params
+  useEffect(() => {
+    setSelectedSubject(initialSubject);
+    setSelectedTopic(initialTopic);
+  }, [initialSubject, initialTopic]);
 
   // Solver State for Current Question
   // MCQ: number (index), MSQ: number[] (indices), NAT: string
@@ -188,6 +200,13 @@ export default function PracticePage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {selectedSubject && selectedTopic && (
+            <Link href={`/learning-path/${selectedSubject}/${selectedTopic}`}>
+              <Button variant="secondary" size="sm" leftIcon={<BookOpen className="w-3.5 h-3.5 text-[#8B16F7]" />}>
+                Read Notes
+              </Button>
+            </Link>
+          )}
           <Badge variant="purple" size="sm">
             Interactive Solver
           </Badge>
@@ -324,9 +343,13 @@ export default function PracticePage() {
               >
                 {currentQuestion.question_type}
               </Badge>
-              {currentQuestion.is_pyq && (
+              {currentQuestion.is_pyq ? (
                 <Badge variant="warning" size="sm">
-                  GATE {currentQuestion.pyq_year}
+                  GATE {currentQuestion.pyq_year} PYQ
+                </Badge>
+              ) : (
+                <Badge variant="outline" size="sm">
+                  Practice Question
                 </Badge>
               )}
             </div>
@@ -568,10 +591,38 @@ export default function PracticePage() {
                 </Badge>
               </div>
 
+              {/* Correct Answer Display */}
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-emerald-500/30 text-xs text-[var(--text-primary)] flex flex-wrap items-center gap-2">
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  Correct Answer:
+                </span>
+                <span className="font-mono font-semibold">
+                  {currentQuestion.question_type === "MCQ" &&
+                  currentQuestion.options &&
+                  typeof evaluation.correct_answer === "number"
+                    ? `${String.fromCharCode(65 + evaluation.correct_answer)}) ${
+                        currentQuestion.options[evaluation.correct_answer] ?? ""
+                      }`
+                    : currentQuestion.question_type === "MSQ" &&
+                      currentQuestion.options &&
+                      Array.isArray(evaluation.correct_answer)
+                    ? evaluation.correct_answer
+                        .map(
+                          (idx: number) =>
+                            `${String.fromCharCode(65 + idx)}) ${currentQuestion.options?.[idx] ?? ""}`
+                        )
+                        .join(" · ")
+                    : typeof evaluation.correct_answer === "object" &&
+                      evaluation.correct_answer !== null
+                    ? `${evaluation.correct_answer.min} to ${evaluation.correct_answer.max}`
+                    : String(evaluation.correct_answer)}
+                </span>
+              </div>
+
               {/* Step-by-Step Derivation */}
-              <div className="p-5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2 text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-line font-mono">
-                <span className="font-bold text-sm text-[var(--accent-purple)] block font-sans">
-                  Detailed Mathematical Solution & Concept Proof:
+              <div className="p-5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2 text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-line font-sans">
+                <span className="font-bold text-sm text-[var(--accent-purple)] block">
+                  Explanation:
                 </span>
                 {evaluation.detailed_explanation}
               </div>
@@ -580,5 +631,20 @@ export default function PracticePage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function PracticePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-20 flex flex-col items-center justify-center space-y-3">
+          <Loader2 className="w-8 h-8 animate-spin text-[#8B16F7]" />
+          <p className="text-xs text-[var(--text-secondary)]">Loading practice arena...</p>
+        </div>
+      }
+    >
+      <PracticeContent />
+    </Suspense>
   );
 }

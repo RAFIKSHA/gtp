@@ -1,6 +1,11 @@
+import os
+import uuid
+import requests
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 
 from apps.administration.permissions import IsAdminRole
@@ -342,8 +347,111 @@ def admin_topic_detail(request, topic_id):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     elif request.method == "DELETE":
+        # Safe soft-archive: preserve historical student progress and attempts
+        if topic.questions.exists() or topic.student_progress.exists():
+            topic.is_active = False
+            topic.is_published = False
+            topic.save(update_fields=["is_active", "is_published", "updated_at"])
+            return Response(
+                {"message": "Topic has linked questions/progress, so it was archived safely instead of deleted.", "archived": True},
+                status=status.HTTP_200_OK
+            )
         topic.delete()
         return Response({"message": "Topic deleted successfully."}, status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminRole])
+def admin_reorder_topics(request):
+    """
+    Bulk-updates order_index for topics inside a subject.
+    Payload: { "orders": [ { "id": 1, "order_index": 1 }, ... ] }
+    """
+    orders = request.data.get("orders", [])
+    if not isinstance(orders, list):
+        return Response({"error": "orders must be a list."}, status=status.HTTP_400_BAD_REQUEST)
+
+    updated = 0
+    for item in orders:
+        tid = item.get("id")
+        idx = item.get("order_index")
+        if tid is not None and idx is not None:
+            Topic.objects.filter(id=tid).update(order_index=int(idx))
+            updated += 1
+
+    return Response({"success": True, "updated": updated}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminRole])
+@parser_classes([MultiPartParser, FormParser])
+def admin_upload_topic_media(request):
+    """
+    Validates and stores an uploaded diagram/image securely.
+    Uploads to Supabase Storage if SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY are configured;
+    always stores a safe local copy under MEDIA_ROOT/notes/ as a fallback.
+    """
+    uploaded = request.FILES.get("file")
+    if not uploaded:
+        return Response({"error": "No image file provided."}, status=status.HTTP_400_BAD_REQUEST)
+
+    allowed_exts = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+    ext = os.path.splitext(uploaded.name)[1].lower()
+    if ext not in allowed_exts:
+        return Response(
+            {"error": f"Unsupported file format '{ext}'. Allowed: png, jpg, jpeg, webp, svg."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    max_bytes = 5 * 1024 * 1024  # 5 MB
+    if uploaded.size > max_bytes:
+        return Response({"error": "Image file must be 5 MB or smaller."}, status=status.HTTP_400_BAD_REQUEST)
+
+    safe_name = f"{uuid.uuid4().hex}{ext}"
+    file_bytes = uploaded.read()
+
+    # Optional Supabase Storage upload when server credentials are provided
+    supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    supabase_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    bucket = os.environ.get("SUPABASE_STORAGE_BUCKET", "notes-media")
+
+    if supabase_url and supabase_key:
+        try:
+            storage_path = f"notes/{safe_name}"
+            upload_endpoint = f"{supabase_url}/storage/v1/object/{bucket}/{storage_path}"
+            resp = requests.post(
+                upload_endpoint,
+                headers={
+                    "Authorization": f"Bearer {supabase_key}",
+                    "apikey": supabase_key,
+                    "Content-Type": uploaded.content_type or "application/octet-stream",
+                    "x-upsert": "true",
+                },
+                data=file_bytes,
+                timeout=15,
+            )
+            if resp.status_code in (200, 201):
+                public_url = f"{supabase_url}/storage/v1/object/public/{bucket}/{storage_path}"
+                return Response({
+                    "url": public_url,
+                    "filename": safe_name,
+                    "storage": "supabase",
+                }, status=status.HTTP_201_CREATED)
+        except Exception:
+            pass  # Fall back cleanly to Django MEDIA_ROOT storage
+
+    # Local Django media storage fallback
+    media_dir = os.path.join(settings.MEDIA_ROOT, "notes")
+    os.makedirs(media_dir, exist_ok=True)
+    target_path = os.path.join(media_dir, safe_name)
+    with open(target_path, "wb") as f:
+        f.write(file_bytes)
+
+    return Response({
+        "url": f"{request.scheme}://{request.get_host()}{settings.MEDIA_URL}notes/{safe_name}",
+        "filename": safe_name,
+        "storage": "local_media",
+    }, status=status.HTTP_201_CREATED)
 
 
 # -----------------------------------------------------------------------------
@@ -360,6 +468,10 @@ def admin_questions_list_create(request):
         if subject_id:
             queryset = queryset.filter(topic__subject_id=subject_id)
 
+        topic_id = request.GET.get("topic_id")
+        if topic_id:
+            queryset = queryset.filter(topic_id=topic_id).order_by("created_at", "id")
+
         q_type = request.GET.get("type")
         if q_type:
             queryset = queryset.filter(question_type=q_type)
@@ -368,7 +480,7 @@ def admin_questions_list_create(request):
         if is_pyq is not None and is_pyq != "":
             queryset = queryset.filter(is_pyq=(is_pyq.lower() == "true"))
 
-        serializer = AdminQuestionSerializer(queryset[:100], many=True)
+        serializer = AdminQuestionSerializer(queryset[:200], many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     elif request.method == "POST":

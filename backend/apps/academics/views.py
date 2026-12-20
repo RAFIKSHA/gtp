@@ -166,3 +166,70 @@ def toggle_topic_completion(request, topic_id):
         "topic_name": topic.name,
         "is_completed": progress.is_completed,
     })
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def topic_detail(request, subject_slug, topic_slug):
+    """
+    Returns full learning notes for a single published active topic, including
+    subject metadata, diagrams, quick revision, completion state, and prev/next navigation.
+    """
+    try:
+        subject = Subject.objects.select_related("branch", "paper").get(
+            slug=subject_slug,
+            is_active=True,
+            is_published=True,
+        )
+    except Subject.DoesNotExist:
+        return Response(
+            {"error": f"Subject '{subject_slug}' not found."},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    visible_topics = list(
+        Topic.objects.filter(subject=subject, is_active=True, is_published=True).order_by("order_index", "name")
+    )
+
+    current_idx = next((i for i, t in enumerate(visible_topics) if t.slug == topic_slug), None)
+    if current_idx is None:
+        return Response(
+            {"error": f"Topic '{topic_slug}' not found in '{subject.name}'."},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    topic = visible_topics[current_idx]
+    prev_topic = visible_topics[current_idx - 1] if current_idx > 0 else None
+    next_topic = visible_topics[current_idx + 1] if current_idx < len(visible_topics) - 1 else None
+
+    student_profile = _get_current_student_profile(request)
+    request.student_profile = student_profile
+
+    completed_count = TopicProgress.objects.filter(
+        student=student_profile,
+        topic__in=visible_topics,
+        is_completed=True,
+    ).count() if student_profile else 0
+
+    data = TopicSerializer(topic, context={"request": request}).data
+    data["subject"] = {
+        "id": subject.id,
+        "name": subject.name,
+        "slug": subject.slug,
+        "code": subject.code,
+        "branch_code": subject.branch.code if subject.branch else None,
+        "branch_name": subject.branch.name if subject.branch else None,
+        "paper_code": subject.paper.code if subject.paper else None,
+        "total_topics": len(visible_topics),
+        "completed_topics": completed_count,
+    }
+    data["topic_position"] = current_idx + 1
+    data["previous_topic"] = (
+        {"id": prev_topic.id, "name": prev_topic.name, "slug": prev_topic.slug}
+        if prev_topic else None
+    )
+    data["next_topic"] = (
+        {"id": next_topic.id, "name": next_topic.name, "slug": next_topic.slug}
+        if next_topic else None
+    )
+    return Response(data, status=status.HTTP_200_OK)

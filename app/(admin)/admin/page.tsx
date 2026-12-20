@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/Button";
 import BranchManagement, { AdminBranchItem } from "@/components/admin/BranchManagement";
 import GatePaperMapping, { BranchGateMappingItem, GatePaperItem } from "@/components/admin/GatePaperMapping";
 import SubjectManagement from "@/components/admin/SubjectManagement";
+import NotesAndTopicsManager from "@/components/admin/NotesAndTopicsManager";
 
 interface AdminOverviewData {
   metrics: {
@@ -96,7 +97,7 @@ interface AdminStudentItem {
 }
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<"overview" | "branches" | "mappings" | "subjects" | "questions" | "students">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "branches" | "mappings" | "subjects" | "notes" | "questions" | "students">("overview");
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [branches, setBranches] = useState<AdminBranchItem[]>([]);
   const [mappings, setMappings] = useState<BranchGateMappingItem[]>([]);
@@ -141,7 +142,10 @@ export default function AdminPage() {
     setError(null);
     try {
       // 1. Fetch overview
-      const ovRes = await fetch(`${API_BASE}/api/v1/admin/overview/`, { headers: adminHeaders });
+      const ovRes = await fetch(`${API_BASE}/api/v1/admin/overview/`, {
+        headers: adminHeaders,
+        credentials: "include",
+      });
       if (!ovRes.ok) {
         const errBody = await ovRes.text().catch(() => "");
         throw new Error(`Admin auth error (${ovRes.status}): ${errBody || "Could not authenticate administrative session"}`);
@@ -150,26 +154,44 @@ export default function AdminPage() {
       setOverview(ovData);
 
       // 1B. Fetch branches (Stage 2)
-      const branchRes = await fetch(`${API_BASE}/api/v1/admin/branches/`, { headers: adminHeaders });
+      const branchRes = await fetch(`${API_BASE}/api/v1/admin/branches/`, {
+        headers: adminHeaders,
+        credentials: "include",
+      });
       if (branchRes.ok) setBranches(await branchRes.json());
 
       // 1C. Fetch GATE Papers and Mappings (Stage 2)
-      const paperRes = await fetch(`${API_BASE}/api/v1/admin/gate-papers/`, { headers: adminHeaders });
+      const paperRes = await fetch(`${API_BASE}/api/v1/admin/gate-papers/`, {
+        headers: adminHeaders,
+        credentials: "include",
+      });
       if (paperRes.ok) setGatePapers(await paperRes.json());
 
-      const mapRes = await fetch(`${API_BASE}/api/v1/admin/branch-gate-mappings/`, { headers: adminHeaders });
+      const mapRes = await fetch(`${API_BASE}/api/v1/admin/branch-gate-mappings/`, {
+        headers: adminHeaders,
+        credentials: "include",
+      });
       if (mapRes.ok) setMappings(await mapRes.json());
 
       // 2. Fetch questions
-      const qRes = await fetch(`${API_BASE}/api/v1/admin/questions/`, { headers: adminHeaders });
+      const qRes = await fetch(`${API_BASE}/api/v1/admin/questions/`, {
+        headers: adminHeaders,
+        credentials: "include",
+      });
       if (qRes.ok) setQuestions(await qRes.json());
 
       // 3. Fetch subjects
-      const subRes = await fetch(`${API_BASE}/api/v1/admin/subjects/`, { headers: adminHeaders });
+      const subRes = await fetch(`${API_BASE}/api/v1/admin/subjects/`, {
+        headers: adminHeaders,
+        credentials: "include",
+      });
       if (subRes.ok) setSubjects(await subRes.json());
 
       // 4. Fetch students
-      const studRes = await fetch(`${API_BASE}/api/v1/admin/students/`, { headers: adminHeaders });
+      const studRes = await fetch(`${API_BASE}/api/v1/admin/students/`, {
+        headers: adminHeaders,
+        credentials: "include",
+      });
       if (studRes.ok) setStudents(await studRes.json());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading admin console");
@@ -324,6 +346,7 @@ export default function AdminPage() {
           { id: "branches", label: "Branch Management", icon: GitBranch },
           { id: "mappings", label: "GATE Paper Mapping", icon: Link2 },
           { id: "subjects", label: "Subject Management", icon: BookOpen },
+          { id: "notes", label: "Syllabus & Notes CMS", icon: FileCheck2 },
           { id: "questions", label: "Question Bank & PYQs", icon: Layers },
           { id: "students", label: "Registered Students", icon: Users },
         ].map((tab) => {
@@ -510,6 +533,15 @@ export default function AdminPage() {
             onRefreshParent={loadAdminData}
           />
         </div>
+      )}
+
+      {/* TAB 1E: SYLLABUS, NOTES, DIAGRAMS & TOPIC PRACTICE CMS */}
+      {!loading && !error && activeTab === "notes" && (
+        <NotesAndTopicsManager
+          subjects={subjects}
+          adminHeaders={adminHeaders}
+          onRefreshParent={loadAdminData}
+        />
       )}
 
       {/* TAB 2: QUESTIONS MANAGEMENT */}

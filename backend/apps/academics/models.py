@@ -197,8 +197,8 @@ class Subject(models.Model):
 
 class Topic(models.Model):
     """
-    Represents a specific syllabus topic within a subject (e.g. Propositional Logic).
-    Contains concept explanations, formulas, and learning notes.
+    Represents a specific syllabus topic within a subject (e.g. Introduction to Propositions).
+    Contains concept explanations, formulas, truth tables, diagrams, and quick revision notes.
     """
     subject = models.ForeignKey(
         Subject,
@@ -208,13 +208,30 @@ class Topic(models.Model):
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=200)
     order_index = models.PositiveIntegerField(default=1)
+    summary = models.TextField(
+        blank=True,
+        default="",
+        help_text="Short overview displayed in syllabus cards and notes headers"
+    )
     concept_notes = models.TextField(
         blank=True,
         default="",
-        help_text="Markdown and LaTeX concept explanations, theorems, and formulas"
+        help_text="Markdown and LaTeX concept explanations, theorems, truth tables, and worked examples"
+    )
+    quick_revision = models.TextField(
+        blank=True,
+        default="",
+        help_text="Concise GATE tips and quick revision summary for this topic"
+    )
+    diagrams = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of diagram/image metadata objects: [{url, alt, caption}]"
     )
     is_active = models.BooleanField(default=True)
+    is_published = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = "Topic"

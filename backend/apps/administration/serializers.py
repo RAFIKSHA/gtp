@@ -151,9 +151,10 @@ class AdminSubjectSerializer(serializers.ModelSerializer):
 
 class AdminTopicSerializer(serializers.ModelSerializer):
     """
-    Administrative serializer for creating and managing syllabus topics.
+    Administrative serializer for creating and managing syllabus topics and rich notes.
     """
     subject_name = serializers.CharField(source="subject.name", read_only=True)
+    subject_slug = serializers.CharField(source="subject.slug", read_only=True)
     questions_count = serializers.IntegerField(source="questions.count", read_only=True)
 
     class Meta:
@@ -162,13 +163,19 @@ class AdminTopicSerializer(serializers.ModelSerializer):
             "id",
             "subject",
             "subject_name",
+            "subject_slug",
             "name",
             "slug",
             "order_index",
+            "summary",
             "concept_notes",
+            "quick_revision",
+            "diagrams",
             "is_active",
+            "is_published",
             "questions_count",
             "created_at",
+            "updated_at",
         ]
 
 

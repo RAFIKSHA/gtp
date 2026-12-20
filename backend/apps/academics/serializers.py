@@ -25,10 +25,15 @@ class TopicSerializer(serializers.ModelSerializer):
             "name",
             "slug",
             "order_index",
+            "summary",
             "concept_notes",
+            "quick_revision",
+            "diagrams",
             "is_active",
+            "is_published",
             "questions_count",
             "is_completed",
+            "updated_at",
         ]
 
     def get_is_completed(self, obj):
@@ -43,8 +48,8 @@ class TopicSerializer(serializers.ModelSerializer):
 
 
 class SubjectSerializer(serializers.ModelSerializer):
-    topics_count = serializers.IntegerField(source="topics.count", read_only=True)
-    topics = TopicSerializer(many=True, read_only=True)
+    topics_count = serializers.SerializerMethodField()
+    topics = serializers.SerializerMethodField()
     paper_code = serializers.CharField(source="paper.code", read_only=True, default=None)
     branch_name = serializers.CharField(source="branch.name", read_only=True, default=None)
     branch_code = serializers.CharField(source="branch.code", read_only=True, default=None)
@@ -69,3 +74,13 @@ class SubjectSerializer(serializers.ModelSerializer):
             "topics_count",
             "topics",
         ]
+
+    def _visible_topics(self, obj):
+        return obj.topics.filter(is_active=True, is_published=True).order_by("order_index", "name")
+
+    def get_topics_count(self, obj):
+        return self._visible_topics(obj).count()
+
+    def get_topics(self, obj):
+        visible = self._visible_topics(obj)
+        return TopicSerializer(visible, many=True, context=self.context).data

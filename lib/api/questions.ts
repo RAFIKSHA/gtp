@@ -3,6 +3,7 @@ import type {
   QuestionListItem,
   EvaluationResult,
   SubjectItem,
+  TopicDetailResponse,
   BookmarkItem,
 } from "@/types/question";
 
@@ -52,6 +53,21 @@ export async function fetchSubjectDetail(slug: string): Promise<SubjectItem> {
   return apiClient<SubjectItem>(`/api/v1/academics/subjects/${slug}/`, {
     cache: "no-store",
   });
+}
+
+/**
+ * Fetch dedicated learning notes for a single published topic.
+ */
+export async function fetchTopicDetail(
+  subjectSlug: string,
+  topicSlug: string
+): Promise<TopicDetailResponse> {
+  return apiClient<TopicDetailResponse>(
+    `/api/v1/learning/topics/${subjectSlug}/${topicSlug}/`,
+    {
+      cache: "no-store",
+    }
+  );
 }
 
 /**

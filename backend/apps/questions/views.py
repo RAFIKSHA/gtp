@@ -30,7 +30,7 @@ def practice_questions_list(request):
 
     topic_slug = request.GET.get("topic")
     if topic_slug:
-        queryset = queryset.filter(topic__slug=topic_slug)
+        queryset = queryset.filter(topic__slug=topic_slug).order_by("created_at", "id")
 
     question_type = request.GET.get("type")
     if question_type:

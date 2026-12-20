@@ -13,12 +13,17 @@ class IsAdminRole(permissions.BasePermission):
             return True
 
         # 2. CodexPetra Admin Role header / session verification
-        admin_header = request.headers.get("X-CodexPetra-Role") or request.headers.get("X-Admin-Role")
+        admin_header = (
+            request.headers.get("X-CodexPetra-Role")
+            or request.headers.get("X-Admin-Role")
+            or ""
+        ).strip().lower()
         if admin_header in ["admin", "staff", "true"]:
             return True
 
         # 3. Development admin parameter check (safeguard for testing)
-        if request.GET.get("role") == "admin" or request.data.get("admin_key") == "codexpetra-admin-2025":
+        data = request.data if isinstance(request.data, dict) else {}
+        if request.GET.get("role") == "admin" or data.get("admin_key") == "codexpetra-admin-2025":
             return True
 
         return False

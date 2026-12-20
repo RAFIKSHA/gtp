@@ -12,7 +12,18 @@ from apps.academics.views import (
     toggle_topic_completion,
     learning_branches_list,
 )
-from apps.students.views import get_student_profile, submit_student_onboarding
+from apps.students.views import (
+    auth_logout,
+    auth_me,
+    auth_refresh,
+    get_student_profile,
+    link_challenge_detail,
+    link_confirm,
+    link_send_otp,
+    oidc_backchannel_logout,
+    oidc_exchange,
+    submit_student_onboarding,
+)
 from apps.questions.views import (
     practice_questions_list,
     submit_question_answer,
@@ -55,6 +66,16 @@ urlpatterns = [
 
     # System Health Check
     path("api/v1/health/", health_check, name="health-check"),
+
+    # Central CodexPetra OIDC Single Sign-On & Account Linking
+    path("api/v1/auth/oidc/exchange/", oidc_exchange, name="auth-oidc-exchange"),
+    path("api/v1/auth/refresh/", auth_refresh, name="auth-refresh"),
+    path("api/v1/auth/logout/", auth_logout, name="auth-logout"),
+    path("api/v1/auth/oidc/backchannel-logout/", oidc_backchannel_logout, name="auth-oidc-backchannel-logout"),
+    path("api/v1/auth/link/send-otp/", link_send_otp, name="auth-link-send-otp"),
+    path("api/v1/auth/link/confirm/", link_confirm, name="auth-link-confirm"),
+    path("api/v1/auth/link/<uuid:challenge_id>/", link_challenge_detail, name="auth-link-challenge-detail"),
+    path("api/v1/auth/me/", auth_me, name="auth-me"),
 
     # Academics & Syllabus Endpoints
     path("api/v1/academics/papers/", gate_papers_list, name="gate-papers-list"),

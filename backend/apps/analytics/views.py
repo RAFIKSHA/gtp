@@ -1,6 +1,6 @@
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.students.views import _get_current_student_profile
@@ -8,7 +8,7 @@ from apps.analytics.services import AnalyticsEngine
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def analytics_dashboard(request):
     """
     Returns unified performance analytics, subject-wise metrics, and actionable recommendations

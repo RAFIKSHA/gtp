@@ -13,6 +13,10 @@ export type PrepLevel = "Beginner" | "Intermediate" | "Advanced";
 
 export interface StudentProfile {
   id: string;
+  central_user_id?: string | null;
+  role?: "student" | "admin";
+  account_status?: string;
+  identity_linked_at?: string | null;
   full_name: string;
   email: string;
   qualification: string;

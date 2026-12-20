@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { MockTestItem } from "@/types/mockTest";
+import { apiClient } from "@/lib/api/client";
 
 export default function MockTestsPage() {
   const [tests, setTests] = useState<MockTestItem[]>([]);
@@ -17,11 +18,10 @@ export default function MockTestsPage() {
   const fetchMockTests = async () => {
     setLoading(true);
     setError(null);
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     try {
-      const res = await fetch(`${API_BASE}/api/v1/mock-tests/`);
-      if (!res.ok) throw new Error("Failed to load mock tests from server");
-      const data: MockTestItem[] = await res.json();
+      const data = await apiClient<MockTestItem[]>("/api/v1/mock-tests/", {
+        cache: "no-store",
+      });
       setTests(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to reach exam server");

@@ -1,5 +1,5 @@
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 from django.utils import timezone
@@ -21,7 +21,7 @@ def gate_papers_list(request):
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def subject_list(request):
     """
     Returns subjects for student LMS.
@@ -114,7 +114,7 @@ def learning_branches_list(request):
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def subject_detail(request, slug):
     """
     Returns detailed subject information, including all syllabus topics and concept notes.
@@ -136,7 +136,7 @@ def subject_detail(request, slug):
 
 
 @api_view(["POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def toggle_topic_completion(request, topic_id):
     """
     Toggles completion status for a student on a specific topic.

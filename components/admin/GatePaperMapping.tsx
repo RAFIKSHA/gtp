@@ -98,10 +98,9 @@ export default function GatePaperMapping({
 
     setIsSubmitting(true);
     setModalError(null);
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/branch-gate-mappings/`, {
+      const res = await fetch(`/api/proxy/v1/admin/branch-gate-mappings/`, {
         method: "POST",
         headers: adminHeaders,
         body: JSON.stringify({
@@ -127,7 +126,6 @@ export default function GatePaperMapping({
   };
 
   const handleDisconnect = async (mapping: BranchGateMappingItem) => {
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     if (
       !confirm(
         `Are you sure you want to disconnect ${mapping.branch_name} (${mapping.branch_code}) from GATE ${mapping.gate_paper_code}?\n\nStudents in this branch will no longer be mapped to this examination paper.`
@@ -137,7 +135,7 @@ export default function GatePaperMapping({
     }
 
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/branch-gate-mappings/${mapping.id}/`, {
+      const res = await fetch(`/api/proxy/v1/admin/branch-gate-mappings/${mapping.id}/`, {
         method: "DELETE",
         headers: adminHeaders,
       });
@@ -153,9 +151,8 @@ export default function GatePaperMapping({
   };
 
   const handleTogglePrimary = async (mappingId: string) => {
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/branch-gate-mappings/${mappingId}/toggle-primary/`, {
+      const res = await fetch(`/api/proxy/v1/admin/branch-gate-mappings/${mappingId}/toggle-primary/`, {
         method: "POST",
         headers: adminHeaders,
       });

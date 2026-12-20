@@ -169,12 +169,10 @@ export default function BranchManagement({
       gate_paper: formGatePaper ? formGatePaper : null,
     };
 
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-
     try {
       const url = isEditing && editingId
-        ? `${API_BASE}/api/v1/admin/branches/${editingId}/`
-        : `${API_BASE}/api/v1/admin/branches/`;
+        ? `/api/proxy/v1/admin/branches/${editingId}/`
+        : `/api/proxy/v1/admin/branches/`;
       const method = isEditing ? "PUT" : "POST";
 
       const res = await fetch(url, {
@@ -205,9 +203,8 @@ export default function BranchManagement({
 
   // Quick Toggle Status
   const handleToggleStatus = async (branchId: string, field: "is_active" | "is_published") => {
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/branches/${branchId}/toggle-status/`, {
+      const res = await fetch(`/api/proxy/v1/admin/branches/${branchId}/toggle-status/`, {
         method: "POST",
         headers: adminHeaders,
         body: JSON.stringify({ field }),
@@ -224,7 +221,6 @@ export default function BranchManagement({
 
   // Delete Branch (With Dependency Safeguard)
   const handleDelete = async (branch: AdminBranchItem) => {
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     if (
       !confirm(
         `Are you sure you want to delete branch "${branch.name}" (${branch.code})?\n\nThis operation checks for dependent subjects before proceeding.`
@@ -234,7 +230,7 @@ export default function BranchManagement({
     }
 
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/branches/${branch.id}/`, {
+      const res = await fetch(`/api/proxy/v1/admin/branches/${branch.id}/`, {
         method: "DELETE",
         headers: adminHeaders,
       });

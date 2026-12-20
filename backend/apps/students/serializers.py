@@ -5,6 +5,8 @@ from apps.academics.serializers import GatePaperSerializer
 
 
 class StudentProfileSerializer(serializers.ModelSerializer):
+    central_user_id = serializers.UUIDField(read_only=True)
+    role = serializers.SerializerMethodField()
     primary_paper_details = GatePaperSerializer(source="primary_paper", read_only=True)
     secondary_paper_details = GatePaperSerializer(source="secondary_paper", read_only=True)
     enrolled_branch_name = serializers.CharField(source="enrolled_branch.name", read_only=True, default=None)
@@ -30,8 +32,12 @@ class StudentProfileSerializer(serializers.ModelSerializer):
         model = StudentProfile
         fields = [
             "id",
+            "central_user_id",
+            "role",
             "full_name",
             "email",
+            "account_status",
+            "identity_linked_at",
             "qualification",
             "academic_year",
             "college_name",
@@ -52,7 +58,19 @@ class StudentProfileSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "central_user_id",
+            "role",
+            "email",
+            "account_status",
+            "identity_linked_at",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_role(self, obj):
+        return "admin" if (obj.user.is_staff or obj.user.is_superuser) else "student"
 
     def validate(self, attrs):
         primary = attrs.get("primary_paper", getattr(self.instance, "primary_paper", None))

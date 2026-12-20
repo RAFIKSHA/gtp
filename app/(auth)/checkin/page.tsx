@@ -20,13 +20,21 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { fetchGatePapers, fetchStudentProfile, submitStudentOnboarding } from "@/lib/api/student";
 import { fetchLearningBranches, LearningBranch } from "@/lib/api/questions";
+import { useAuth } from "@/context/AuthContext";
 import type { GatePaper, StudentProfile, PrepLevel } from "@/types/student";
 
 export default function StudentCheckInPage() {
   const router = useRouter();
+  const { user, loading: authLoading, refreshSession, loginWithCodexPetra } = useAuth();
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showLegacyLink, setShowLegacyLink] = useState<boolean>(false);
+  const [legacyEmail, setLegacyEmail] = useState<string>("");
+  const [linkChallengeId, setLinkChallengeId] = useState<string | null>(null);
+  const [linkOtp, setLinkOtp] = useState<string>("");
+  const [linkStatus, setLinkStatus] = useState<string | null>(null);
+  const [linkLoading, setLinkLoading] = useState<boolean>(false);
 
   const [papers, setPapers] = useState<GatePaper[]>([]);
   const [branches, setBranches] = useState<LearningBranch[]>([]);
@@ -54,6 +62,16 @@ export default function StudentCheckInPage() {
     : [];
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      loginWithCodexPetra("/checkin");
+      return;
+    }
+    if (user.is_onboarded) {
+      router.replace("/dashboard");
+      return;
+    }
+
     async function loadData() {
       setLoading(true);
       try {
@@ -71,8 +89,8 @@ export default function StudentCheckInPage() {
 
         if (profileData) {
           setFormData({
-            fullName: profileData.full_name || "Student Aspirant",
-            email: profileData.email || "student@codexpetra.com",
+            fullName: profileData.full_name || "Student",
+            email: profileData.email || "",
             qualification: profileData.qualification || "B.Tech / B.E.",
             academicYear: profileData.academic_year || "3rd Year",
             collegeName: profileData.college_name || "",
@@ -97,7 +115,7 @@ export default function StudentCheckInPage() {
     }
 
     loadData();
-  }, []);
+  }, [authLoading, user, router, loginWithCodexPetra]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,6 +142,7 @@ export default function StudentCheckInPage() {
       };
 
       await submitStudentOnboarding(payload);
+      await refreshSession();
       // Seamlessly transition to dashboard
       router.push("/dashboard");
     } catch (err) {
@@ -136,6 +155,60 @@ export default function StudentCheckInPage() {
       setSubmitting(false);
     }
   };
+
+  const handleSendLegacyOtp = async () => {
+    if (!legacyEmail.trim()) return;
+    setLinkLoading(true);
+    setLinkStatus(null);
+    try {
+      const res = await fetch("/api/auth/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "send-otp", legacy_email: legacyEmail.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not locate unlinked GATE account.");
+      setLinkChallengeId(data.challenge_id);
+      setLinkStatus(`Verification code sent to ${data.target_email}.`);
+    } catch (err) {
+      setLinkStatus(err instanceof Error ? err.message : "Failed to send verification code.");
+    } finally {
+      setLinkLoading(false);
+    }
+  };
+
+  const handleConfirmLegacyLink = async () => {
+    if (!linkChallengeId || linkOtp.trim().length !== 6) return;
+    setLinkLoading(true);
+    setLinkStatus(null);
+    try {
+      const res = await fetch("/api/auth/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "confirm",
+          challenge_id: linkChallengeId,
+          otp: linkOtp.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Invalid verification code.");
+      await refreshSession();
+      router.replace(data.next_step === "dashboard" ? "/dashboard" : "/checkin");
+    } catch (err) {
+      setLinkStatus(err instanceof Error ? err.message : "Failed to link legacy account.");
+    } finally {
+      setLinkLoading(false);
+    }
+  };
+
+  if (authLoading || !user || user.is_onboarded) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] text-[var(--text-secondary)] text-xs">
+        Verifying your CodexPetra identity...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex flex-col justify-between p-4 md:p-10 transition-colors">
@@ -459,6 +532,66 @@ export default function StudentCheckInPage() {
             >
               Confirm & Enter GATE Portal
             </Button>
+          </div>
+
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setShowLegacyLink((prev) => !prev)}
+              className="text-xs font-semibold text-[#C42BEE] hover:underline"
+            >
+              {showLegacyLink
+                ? "Hide existing account linker"
+                : "Already used GATE Portal before under a different email? Link existing progress"}
+            </button>
+
+            {showLegacyLink && (
+              <div className="mt-3 p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-3">
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Enter your previous GATE email address. We will send a 6-digit verification code to confirm ownership before linking your attempts and mock tests.
+                </p>
+                {linkStatus && (
+                  <p className="text-xs font-medium text-[#C42BEE]">{linkStatus}</p>
+                )}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="email"
+                    value={legacyEmail}
+                    onChange={(e) => setLegacyEmail(e.target.value)}
+                    placeholder="previous-gate-email@example.com"
+                    className="flex-1 px-3.5 py-2 rounded-xl text-xs bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    isLoading={linkLoading}
+                    onClick={handleSendLegacyOtp}
+                  >
+                    Send OTP
+                  </Button>
+                </div>
+                {linkChallengeId && (
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={linkOtp}
+                      onChange={(e) => setLinkOtp(e.target.value.replace(/\D/g, ""))}
+                      placeholder="6-digit OTP"
+                      className="flex-1 px-3.5 py-2 rounded-xl text-xs font-mono bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      isLoading={linkLoading}
+                      onClick={handleConfirmLegacyLink}
+                    >
+                      Verify & Link Profile
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </form>
       </main>

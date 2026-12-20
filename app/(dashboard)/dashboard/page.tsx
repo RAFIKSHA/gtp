@@ -21,6 +21,7 @@ import { ProgressRing } from "@/components/ui/ProgressRing";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { AnalyticsDashboardResponse } from "@/types/analytics";
+import { apiClient } from "@/lib/api/client";
 
 export default function StudentDashboardPage() {
   const [greeting, setGreeting] = useState<string>("Welcome");
@@ -32,10 +33,10 @@ export default function StudentDashboardPage() {
     else if (hour < 18) setGreeting("Good afternoon");
     else setGreeting("Good evening");
 
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-    fetch(`${API_BASE}/api/v1/analytics/dashboard/`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: AnalyticsDashboardResponse | null) => {
+    apiClient<AnalyticsDashboardResponse>("/api/v1/analytics/dashboard/", {
+      cache: "no-store",
+    })
+      .then((data) => {
         if (data) setAnalytics(data);
       })
       .catch(() => {});

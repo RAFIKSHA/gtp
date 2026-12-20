@@ -19,10 +19,11 @@ import {
   Palette,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeSelectorModal } from "@/components/theme/ThemeSelectorModal";
+import { useAuth } from "@/context/AuthContext";
 
 export interface NavItem {
   title: string;
@@ -100,6 +101,7 @@ interface SidebarProps {
 
 export function Sidebar({ className, onNavigate }: SidebarProps) {
   const pathname = usePathname();
+  const { user, isAdmin, logout } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState<boolean>(false);
 
@@ -220,6 +222,7 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
             })}
 
             {/* Separator for Admin Section */}
+            {isAdmin && (
             <div className="pt-4 mt-2 border-t border-[var(--border-subtle)]">
               <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 {!isCollapsed ? "Management" : "•••"}
@@ -246,6 +249,7 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
                 )}
               </Link>
             </div>
+            )}
           </nav>
         </div>
 
@@ -278,21 +282,36 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
               isCollapsed && "justify-center"
             )}
           >
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#8B16F7] to-[#C42BEE] flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-sm">
-              S
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#8B16F7] to-[#C42BEE] flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-sm uppercase">
+              {(user?.full_name?.[0] || user?.email?.[0] || "S")}
             </div>
             {!isCollapsed && (
               <div className="truncate flex-1">
                 <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                  Student Aspirant
+                  {user?.full_name || "Student"}
                 </p>
                 <div className="flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  <span>GATE CSE 2026</span>
+                  <span>
+                    GATE {user?.primary_paper || "CS"} {user?.target_gate_year || 2026}
+                  </span>
                 </div>
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => logout()}
+            className={cn(
+              "w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-500 hover:bg-rose-500/10 transition-colors",
+              isCollapsed && "justify-center"
+            )}
+            title="Sign Out"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            {!isCollapsed && <span>Sign Out</span>}
+          </button>
         </div>
       </aside>
 

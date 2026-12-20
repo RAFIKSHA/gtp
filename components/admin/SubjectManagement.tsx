@@ -105,10 +105,9 @@ export default function SubjectManagement({
   // Fetch subjects for currently selected branch
   const fetchBranchSubjects = async (branchId: string) => {
     if (!branchId) return;
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     setLoading(true);
     try {
-      const url = `${API_BASE}/api/v1/admin/subjects/?branch_id=${branchId}`;
+      const url = `/api/proxy/v1/admin/subjects/?branch_id=${branchId}`;
       const res = await fetch(url, { headers: adminHeaders });
       if (res.ok) {
         const data = await res.json();
@@ -199,12 +198,10 @@ export default function SubjectManagement({
       is_published: formIsPublished,
     };
 
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-
     try {
       const url = isEditing && editingId
-        ? `${API_BASE}/api/v1/admin/subjects/${editingId}/`
-        : `${API_BASE}/api/v1/admin/subjects/`;
+        ? `/api/proxy/v1/admin/subjects/${editingId}/`
+        : `/api/proxy/v1/admin/subjects/`;
       const method = isEditing ? "PUT" : "POST";
 
       const res = await fetch(url, {
@@ -236,7 +233,6 @@ export default function SubjectManagement({
 
   // Delete Subject (with safeguard)
   const handleDelete = async (subject: AdminSubjectDetailItem) => {
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     if (
       !confirm(
         `Are you sure you want to delete subject "${subject.name}" (${subject.code}) from ${activeBranch?.name}?\n\nThis will remove the subject from this branch's curriculum.`
@@ -246,7 +242,7 @@ export default function SubjectManagement({
     }
 
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/subjects/${subject.id}/`, {
+      const res = await fetch(`/api/proxy/v1/admin/subjects/${subject.id}/`, {
         method: "DELETE",
         headers: adminHeaders,
       });

@@ -28,9 +28,11 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { useRouter } from "next/navigation";
 import BranchManagement, { AdminBranchItem } from "@/components/admin/BranchManagement";
 import GatePaperMapping, { BranchGateMappingItem, GatePaperItem } from "@/components/admin/GatePaperMapping";
 import SubjectManagement from "@/components/admin/SubjectManagement";
+import { useAuth } from "@/context/AuthContext";
 
 interface AdminOverviewData {
   metrics: {
@@ -96,6 +98,8 @@ interface AdminStudentItem {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
+  const { user, loading: authLoading, isAdmin, loginWithCodexPetra } = useAuth();
   const [activeTab, setActiveTab] = useState<"overview" | "branches" | "mappings" | "subjects" | "questions" | "students">("overview");
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [branches, setBranches] = useState<AdminBranchItem[]>([]);
@@ -127,13 +131,9 @@ export default function AdminPage() {
   const [newIsPyq, setNewIsPyq] = useState<boolean>(false);
   const [newPyqYear, setNewPyqYear] = useState<number>(2024);
 
-  // Base API URL
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-
-  // Headers for role-protected admin requests
+  // Authenticated proxy headers (verified server-side via HttpOnly session cookie)
   const adminHeaders = {
     "Content-Type": "application/json",
-    "X-Admin-Role": "true",
   };
 
   const loadAdminData = async () => {
@@ -141,7 +141,7 @@ export default function AdminPage() {
     setError(null);
     try {
       // 1. Fetch overview
-      const ovRes = await fetch(`${API_BASE}/api/v1/admin/overview/`, { headers: adminHeaders });
+      const ovRes = await fetch(`/api/proxy/v1/admin/overview/`, { headers: adminHeaders });
       if (!ovRes.ok) {
         const errBody = await ovRes.text().catch(() => "");
         throw new Error(`Admin auth error (${ovRes.status}): ${errBody || "Could not authenticate administrative session"}`);
@@ -150,26 +150,26 @@ export default function AdminPage() {
       setOverview(ovData);
 
       // 1B. Fetch branches (Stage 2)
-      const branchRes = await fetch(`${API_BASE}/api/v1/admin/branches/`, { headers: adminHeaders });
+      const branchRes = await fetch(`/api/proxy/v1/admin/branches/`, { headers: adminHeaders });
       if (branchRes.ok) setBranches(await branchRes.json());
 
       // 1C. Fetch GATE Papers and Mappings (Stage 2)
-      const paperRes = await fetch(`${API_BASE}/api/v1/admin/gate-papers/`, { headers: adminHeaders });
+      const paperRes = await fetch(`/api/proxy/v1/admin/gate-papers/`, { headers: adminHeaders });
       if (paperRes.ok) setGatePapers(await paperRes.json());
 
-      const mapRes = await fetch(`${API_BASE}/api/v1/admin/branch-gate-mappings/`, { headers: adminHeaders });
+      const mapRes = await fetch(`/api/proxy/v1/admin/branch-gate-mappings/`, { headers: adminHeaders });
       if (mapRes.ok) setMappings(await mapRes.json());
 
       // 2. Fetch questions
-      const qRes = await fetch(`${API_BASE}/api/v1/admin/questions/`, { headers: adminHeaders });
+      const qRes = await fetch(`/api/proxy/v1/admin/questions/`, { headers: adminHeaders });
       if (qRes.ok) setQuestions(await qRes.json());
 
       // 3. Fetch subjects
-      const subRes = await fetch(`${API_BASE}/api/v1/admin/subjects/`, { headers: adminHeaders });
+      const subRes = await fetch(`/api/proxy/v1/admin/subjects/`, { headers: adminHeaders });
       if (subRes.ok) setSubjects(await subRes.json());
 
       // 4. Fetch students
-      const studRes = await fetch(`${API_BASE}/api/v1/admin/students/`, { headers: adminHeaders });
+      const studRes = await fetch(`/api/proxy/v1/admin/students/`, { headers: adminHeaders });
       if (studRes.ok) setStudents(await studRes.json());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error loading admin console");
@@ -179,8 +179,17 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      loginWithCodexPetra("/admin");
+      return;
+    }
+    if (!isAdmin) {
+      router.replace("/dashboard");
+      return;
+    }
     loadAdminData();
-  }, []);
+  }, [authLoading, user, isAdmin, router, loginWithCodexPetra]);
 
   // Handle Question Creation
   const handleCreateQuestion = async (e: React.FormEvent) => {
@@ -217,7 +226,7 @@ export default function AdminPage() {
         pyq_year: newIsPyq ? newPyqYear : null,
       };
 
-      const res = await fetch(`${API_BASE}/api/v1/admin/questions/`, {
+      const res = await fetch(`/api/proxy/v1/admin/questions/`, {
         method: "POST",
         headers: adminHeaders,
         body: JSON.stringify(payload),
@@ -244,7 +253,7 @@ export default function AdminPage() {
   const handleDeleteQuestion = async (questionId: string) => {
     if (!confirm("Are you sure you want to delete this question?")) return;
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/questions/${questionId}/`, {
+      const res = await fetch(`/api/proxy/v1/admin/questions/${questionId}/`, {
         method: "DELETE",
         headers: adminHeaders,
       });

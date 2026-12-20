@@ -40,18 +40,66 @@ logger = logging.getLogger(__name__)
 
 def _get_current_student_profile(request) -> StudentProfile:
     """
-    Resolves the authenticated student's GATE profile strictly from the verified session.
-    Never falls back to an unauthenticated user or client-supplied ID.
+    Resolves the student's GATE profile.
+    If authenticated, uses the authenticated user's profile.
+    Otherwise uses an anonymous browser guest ID (X-Gate-Guest-Id) or default
+    public student profile so no student login/signup is required.
     """
-    if not request.user or not request.user.is_authenticated:
-        raise exceptions.NotAuthenticated("Authentication required.")
+    if request.user and request.user.is_authenticated:
+        if hasattr(request, "student_profile") and request.student_profile is not None:
+            return request.user.student_profile if hasattr(request.user, "student_profile") else request.student_profile
+        profile = StudentProfile.objects.filter(user=request.user).first()
+        if profile:
+            return profile
 
-    if hasattr(request, "student_profile") and request.student_profile is not None:
-        return request.student_profile
+    guest_id = (request.headers.get("X-Gate-Guest-Id") or "").strip()
+    if guest_id:
+        safe_suffix = "".join(ch for ch in guest_id if ch.isalnum())[:16]
+        if safe_suffix:
+            username = f"guest_{safe_suffix}"
+            user, _ = User.objects.get_or_create(
+                username=username,
+                defaults={
+                    "email": f"{username}@guest.gate.codexpetra.com",
+                    "first_name": "GATE",
+                    "last_name": "Aspirant",
+                },
+            )
+            if user.has_usable_password():
+                user.set_unusable_password()
+                user.save(update_fields=["password"])
+            cs_paper = GatePaper.objects.filter(code="CS").first()
+            profile, _ = StudentProfile.objects.get_or_create(
+                user=user,
+                defaults={
+                    "full_name": "GATE Aspirant",
+                    "email": user.email,
+                    "target_gate_year": 2026,
+                    "primary_paper": cs_paper,
+                    "is_onboarded": True,
+                },
+            )
+            return profile
 
-    profile = StudentProfile.objects.filter(user=request.user).first()
-    if not profile:
-        raise exceptions.NotAuthenticated("Linked GATE student profile not found.")
+    user, _ = User.objects.get_or_create(
+        username="student_aspirant",
+        defaults={
+            "email": "student@codexpetra.com",
+            "first_name": "GATE",
+            "last_name": "Aspirant",
+        },
+    )
+    cs_paper = GatePaper.objects.filter(code="CS").first()
+    profile, _ = StudentProfile.objects.get_or_create(
+        user=user,
+        defaults={
+            "full_name": "GATE Aspirant",
+            "email": user.email,
+            "target_gate_year": 2026,
+            "primary_paper": cs_paper,
+            "is_onboarded": True,
+        },
+    )
     return profile
 
 
@@ -449,7 +497,7 @@ def auth_me(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def get_student_profile(request):
     """
     Retrieves the current student's preparation profile and onboarding state.
@@ -460,7 +508,7 @@ def get_student_profile(request):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def submit_student_onboarding(request):
     """
     Receives and validates student onboarding confirmation / check-in data.

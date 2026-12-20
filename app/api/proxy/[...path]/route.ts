@@ -41,6 +41,8 @@ async function handleProxy(
     };
     const contentType = request.headers.get("content-type");
     if (contentType) headers["Content-Type"] = contentType;
+    const guestId = request.headers.get("x-gate-guest-id");
+    if (guestId) headers["X-Gate-Guest-Id"] = guestId;
     if (token) headers.Authorization = `Bearer ${token}`;
     return headers;
   };

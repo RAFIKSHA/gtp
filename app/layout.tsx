@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { AuthProvider } from "@/context/AuthContext";
+import { BranchProvider } from "@/context/BranchContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,9 +16,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CodexPetra GATE Preparation Portal | Computer Science & IT",
+  title: {
+    default: "CodexPetra GATE Portal | Syllabus, PYQs, Practice & Mock Tests",
+    template: "%s | CodexPetra GATE",
+  },
   description:
-    "Structured GATE CSE preparation portal: official syllabus learning paths, MCQ/MSQ/NAT practice, verified PYQs, full-length timed mock tests, and real student analytics.",
+    "Free structured GATE preparation portal for CS, DA, EC, EE, ME, and CE: official syllabi, topic-wise learning paths, MCQ/MSQ/NAT practice, verified PYQs, and timed mock tests.",
   icons: {
     icon: "/images/codexpetra-logo.jpg",
   },
@@ -31,13 +35,15 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="obsidian"
+      data-theme="crisp"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <body className="min-h-full flex flex-col bg-white text-slate-900">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <BranchProvider>{children}</BranchProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

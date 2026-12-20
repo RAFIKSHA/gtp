@@ -2,230 +2,251 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { Clock, Award, FileText, ArrowRight, CheckCircle2, RotateCcw, AlertCircle, Sparkles } from "lucide-react";
+import {
+  FileCheck2,
+  Clock,
+  CheckCircle2,
+  Sparkles,
+  ArrowRight,
+  HelpCircle,
+  Play,
+  Loader2,
+  History,
+} from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
-import { MockTestItem } from "@/types/mockTest";
-import { apiClient } from "@/lib/api/client";
+import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
+import { BranchSwitcher } from "@/components/navigation/BranchSwitcher";
+import { useBranch } from "@/context/BranchContext";
+import { fetchMockTests } from "@/lib/api/questions";
+import type { MockTestItem } from "@/types/mockTest";
+
+const CATEGORIES = [
+  { key: "All", label: "All Categories" },
+  { key: "Full-Length", label: "Full-Length Mocks" },
+  { key: "Sectional", label: "Sectional Tests" },
+  { key: "Subject", label: "Subject Tests" },
+  { key: "Topic", label: "Topic Drills" },
+];
 
 export default function MockTestsPage() {
+  const { branch, branchMeta, branchHref } = useBranch();
   const [tests, setTests] = useState<MockTestItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedFilter, setSelectedFilter] = useState<string>("All");
-
-  const fetchMockTests = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await apiClient<MockTestItem[]>("/api/v1/mock-tests/", {
-        cache: "no-store",
-      });
-      setTests(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to reach exam server");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [activeTab, setActiveTab] = useState<string>("All");
 
   useEffect(() => {
-    fetchMockTests();
-  }, []);
+    let active = true;
+    setLoading(true);
+    setError(null);
 
-  const filteredTests = tests.filter((t) => {
-    if (selectedFilter === "All") return true;
-    return t.test_type === selectedFilter;
-  });
+    fetchMockTests({
+      branch,
+      type: activeTab !== "All" ? activeTab : undefined,
+    })
+      .then((data) => {
+        if (active) setTests(data || []);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load mock tests");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [branch, activeTab]);
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="pb-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl md:text-2xl font-bold text-[var(--text-primary)]">
-              GATE Mock Examination Series
-            </h1>
-            <Badge variant="purple" size="sm">
-              Live Simulation
-            </Badge>
+    <div className="space-y-6 pb-12">
+      <div>
+        <Breadcrumbs
+          items={[
+            { label: `GATE ${branch}`, href: branchHref("/dashboard") },
+            { label: "Mock Tests" },
+          ]}
+        />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mt-2 pb-4 border-b border-slate-200">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-extrabold text-slate-900">
+                GATE {branch} Mock Test Series
+              </h1>
+              <Badge variant="blue" size="sm">
+                {branchMeta.shortName}
+              </Badge>
+            </div>
+            <p className="text-sm text-slate-600 mt-1">
+              Select your branch and test category, review GATE instructions, and take timed full-length or subject exams.
+            </p>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Official All-India standard mock tests and sectional papers with server-timed countdown, palette navigation, and instant evaluation.
-          </p>
+          <Link href={branchHref("/analytics")}>
+            <Button variant="secondary" size="sm" leftIcon={<History className="w-4 h-4" />}>
+              View Past Results
+            </Button>
+          </Link>
         </div>
+      </div>
 
-        {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 p-1 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl self-start sm:self-auto">
-          {["All", "Full-Length", "Sectional"].map((f) => (
+      {/* Step 1: Branch Selection */}
+      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+        <BranchSwitcher label="1. Select Branch:" />
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70">
+          <span className="text-xs font-semibold text-slate-500 mr-1">2. Test Category:</span>
+          {CATEGORIES.map((cat) => (
             <button
-              key={f}
-              onClick={() => setSelectedFilter(f)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                selectedFilter === f
-                  ? "bg-gradient-to-r from-[#8B16F7] to-[#C42BEE] text-white shadow-sm"
-                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)]"
+              key={cat.key}
+              type="button"
+              onClick={() => setActiveTab(cat.key)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all border ${
+                activeTab === cat.key
+                  ? "bg-[#7C3AED] text-white border-[#7C3AED] shadow-sm"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-purple-300"
               }`}
             >
-              {f}
+              {cat.label}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Loading Skeleton */}
-      {loading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {[1, 2, 3].map((n) => (
-            <div
-              key={n}
-              className="p-6 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] animate-pulse space-y-4"
-            >
-              <div className="h-5 w-24 bg-[var(--border-subtle)] rounded-md" />
-              <div className="h-6 w-3/4 bg-[var(--border-subtle)] rounded-md" />
-              <div className="h-20 bg-[var(--border-subtle)] rounded-xl" />
-              <div className="h-10 bg-[var(--border-subtle)] rounded-xl" />
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Exam Flow Indicator */}
+      <div className="px-4 py-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-slate-700 flex flex-wrap items-center gap-2">
+        <Sparkles className="w-4 h-4 text-[#2563EB] shrink-0" />
+        <span className="font-semibold text-[#2563EB]">Exam Flow:</span>
+        <span>
+          Branch Selection ({branch}) → Test Category → Test Instructions → Timed Exam → Submit → Detailed Analysis
+        </span>
+      </div>
 
-      {/* Error Fallback */}
-      {error && !loading && (
-        <div className="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <AlertCircle className="w-5 h-5 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <Button variant="secondary" size="sm" onClick={fetchMockTests}>
-            Retry Connection
-          </Button>
+      {loading ? (
+        <div className="py-20 flex flex-col items-center justify-center space-y-3">
+          <Loader2 className="w-8 h-8 animate-spin text-[#2563EB]" />
+          <p className="text-xs text-slate-500">Loading GATE {branch} mock tests...</p>
         </div>
-      )}
-
-      {/* Tests Grid */}
-      {!loading && !error && filteredTests.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredTests.map((test) => {
-            const hasCompleted = test.student_attempt?.status === "submitted" || test.student_attempt?.status === "auto_submitted";
-            const inProgress = test.student_attempt?.status === "in_progress";
+      ) : error ? (
+        <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-2">
+          <p className="text-sm font-semibold text-rose-700">{error}</p>
+        </div>
+      ) : tests.length === 0 ? (
+        <div className="p-12 rounded-3xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-3">
+          <HelpCircle className="w-10 h-10 text-slate-400 mx-auto" />
+          <h2 className="font-bold text-base text-slate-900">
+            No {activeTab !== "All" ? activeTab : ""} mock tests published yet for GATE {branch}
+          </h2>
+          <p className="text-xs text-slate-600 max-w-md mx-auto">
+            Try choosing &quot;All Categories&quot; or switch to GATE CS / DA / EC to launch seeded examinations.
+          </p>
+          {activeTab !== "All" && (
+            <Button variant="secondary" size="sm" onClick={() => setActiveTab("All")}>
+              Show All Categories
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {tests.map((test) => {
+            const hasActiveAttempt =
+              test.student_attempt && test.student_attempt.status === "in_progress";
+            const isCompleted =
+              test.student_attempt &&
+              (test.student_attempt.status === "submitted" ||
+                test.student_attempt.status === "auto_submitted");
 
             return (
               <div
                 key={test.id}
-                className="p-6 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[#8B16F7]/50 transition-all flex flex-col justify-between space-y-5 shadow-sm group"
+                className="rounded-2xl bg-white border border-slate-200 p-6 flex flex-col justify-between space-y-5 hover:border-blue-300 hover:shadow-md transition-all"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Badge variant={test.test_type === "Full-Length" ? "purple" : "orange"} size="sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="blue" size="sm">
                       {test.test_type}
                     </Badge>
-                    <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                      GATE {test.paper_code}
-                    </span>
+                    <Badge variant="purple" size="sm">
+                      GATE {branch}
+                    </Badge>
                   </div>
 
-                  <h3 className="font-bold text-base text-[var(--text-primary)] group-hover:text-[#C42BEE] transition-colors leading-snug">
+                  <h2 className="font-bold text-lg text-slate-900 leading-snug">
                     {test.title}
-                  </h3>
-                </div>
+                  </h2>
 
-                {/* Exam Details Specs */}
-                <div className="space-y-2 pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-[#C42BEE]" />
-                      Duration
-                    </span>
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {test.duration_minutes} Minutes
-                    </span>
-                  </div>
+                  <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                    {test.instructions ||
+                      `Official GATE ${branch} simulated examination with live timer, palette & complete analysis.`}
+                  </p>
 
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Award className="w-3.5 h-3.5 text-[#FF791E]" />
-                      Total Marks
-                    </span>
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {test.total_marks} Marks
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-blue-400" />
-                      Questions
-                    </span>
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {test.total_questions} Questions
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-[var(--text-muted)]">Cutoff Score</span>
-                    <span className="font-mono text-emerald-400 font-medium">
-                      {test.passing_marks} M
-                    </span>
+                  <div className="grid grid-cols-3 gap-2 py-3 border-y border-slate-100 text-xs">
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">
+                        Duration
+                      </span>
+                      <span className="font-bold text-slate-900 flex items-center gap-1 mt-0.5">
+                        <Clock className="w-3.5 h-3.5 text-[#2563EB]" />
+                        {test.duration_minutes}m
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">
+                        Questions
+                      </span>
+                      <span className="font-bold text-slate-900 flex items-center gap-1 mt-0.5">
+                        <FileCheck2 className="w-3.5 h-3.5 text-[#7C3AED]" />
+                        {test.total_questions} Qs
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">
+                        Marks
+                      </span>
+                      <span className="font-bold text-slate-900 mt-0.5 block">
+                        {test.total_marks} Pts
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                {/* Attempt Status Banner */}
-                {hasCompleted && (
-                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs flex items-center justify-between text-emerald-400">
-                    <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span className="font-medium">Completed</span>
-                    </div>
-                    <span className="font-mono font-bold">
-                      {test.student_attempt?.score_obtained} / {test.total_marks} ({test.student_attempt?.accuracy_percentage}%)
-                    </span>
-                  </div>
-                )}
-
-                {inProgress && (
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs flex items-center justify-between text-amber-400">
-                    <div className="flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 animate-spin" />
-                      <span className="font-medium">Active Session In Progress</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Actions */}
-                <div className="space-y-2 pt-1">
-                  {hasCompleted ? (
-                    <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-2">
+                  {isCompleted && test.student_attempt ? (
+                    <div className="flex items-center justify-between gap-2">
                       <Link
-                        href={`/mock-tests/${test.id}/results?attemptId=${test.student_attempt?.attempt_id}`}
-                        className="w-full"
+                        href={branchHref(`/mock-tests/${test.id}/results`, {
+                          attemptId: test.student_attempt.attempt_id,
+                        })}
+                        className="flex-1"
                       >
-                        <Button variant="secondary" size="sm" className="w-full text-xs">
+                        <Button variant="secondary" size="sm" className="w-full" leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}>
                           View Analysis
                         </Button>
                       </Link>
-                      <Link href={`/mock-tests/${test.id}`} className="w-full">
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          className="w-full text-xs"
-                          leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-                        >
+                      <Link href={branchHref(`/mock-tests/${test.id}/instructions`)}>
+                        <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
                           Retake
                         </Button>
                       </Link>
                     </div>
                   ) : (
-                    <Link href={`/mock-tests/${test.id}`} className="block w-full">
+                    <Link
+                      href={branchHref(
+                        hasActiveAttempt
+                          ? `/mock-tests/${test.id}`
+                          : `/mock-tests/${test.id}/instructions`
+                      )}
+                      className="block"
+                    >
                       <Button
                         variant="primary"
                         size="sm"
                         className="w-full"
-                        rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                        leftIcon={<Play className="w-3.5 h-3.5" />}
                       >
-                        {inProgress ? "Resume Examination" : "Start Examination"}
+                        {hasActiveAttempt ? "Resume Examination" : "View Instructions & Start"}
                       </Button>
                     </Link>
                   )}
@@ -233,19 +254,6 @@ export default function MockTestsPage() {
               </div>
             );
           })}
-        </div>
-      )}
-
-      {/* Empty State */}
-      {!loading && !error && filteredTests.length === 0 && (
-        <div className="py-16 text-center text-xs text-[var(--text-muted)] space-y-3 border border-dashed border-[var(--border-subtle)] rounded-3xl bg-[var(--bg-surface)]">
-          <FileText className="w-8 h-8 mx-auto text-[var(--text-muted)]" />
-          <p className="font-semibold text-sm text-[var(--text-primary)]">
-            No tests found in this category
-          </p>
-          <p className="max-w-xs mx-auto">
-            Try switching filter tabs or check back as new examination papers are published.
-          </p>
         </div>
       )}
     </div>

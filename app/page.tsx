@@ -1,412 +1,594 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Image from "next/image";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  CheckCircle2,
-  Server,
-  Database,
-  Palette,
-  ShieldCheck,
-  RefreshCw,
+  ArrowRight,
+  BookOpen,
+  History,
+  PenTool,
+  Timer,
+  Compass,
+  FileText,
   Sparkles,
-  ExternalLink,
+  CheckCircle2,
+  ChevronRight,
+  Layers,
+  GraduationCap,
 } from "lucide-react";
-import type { HealthCheckResponse } from "@/types/api";
-import { useAuth } from "@/context/AuthContext";
+import { PublicNavbar } from "@/components/navigation/PublicNavbar";
+import { PublicFooter } from "@/components/navigation/PublicFooter";
+import { GATE_BRANCHES, useBranch, type GatePaperCode } from "@/context/BranchContext";
+import { fetchPortalOverview, type PortalOverviewResponse } from "@/lib/api/questions";
 
-type ThemeOption = "obsidian" | "crisp" | "warm";
+const RESOURCE_HIGHLIGHTS = [
+  {
+    title: "Concept Notes & Formula Sheets",
+    description: "Structured topic-wise notes, intuition summaries, and exam revision formulas.",
+    href: "/resources",
+    tag: "Study Guides",
+  },
+  {
+    title: "Year-Wise & Subject-Wise PYQs",
+    description: "Authentic GATE past questions with MCQ, MSQ, and NAT grading and step-by-step solutions.",
+    href: "/pyq",
+    tag: "Past Papers",
+  },
+  {
+    title: "GATE Exam Simulator",
+    description: "Timed 180-minute tests with interactive question palette, mark-for-review, and detailed review.",
+    href: "/mock-tests",
+    tag: "Exam Mode",
+  },
+];
 
-export default function Home() {
-  const { user, loading: authLoading, logout } = useAuth();
-  const [currentTheme, setCurrentTheme] = useState<ThemeOption>("obsidian");
-  const [health, setHealth] = useState<HealthCheckResponse | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const applyTheme = (theme: ThemeOption) => {
-    setCurrentTheme(theme);
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("codexpetra-theme", theme);
-  };
-
-  const fetchHealthStatus = async () => {
-    setLoading(true);
-    setError(null);
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/health/`, {
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-      }
-      const data: HealthCheckResponse = await res.json();
-      setHealth(data);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to reach Django backend server at http://127.0.0.1:8000"
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+export default function HomePage() {
+  const router = useRouter();
+  const { branch, branchMeta, setBranch, branchHref } = useBranch();
+  const [overview, setOverview] = useState<PortalOverviewResponse | null>(null);
+  const [loadingOverview, setLoadingOverview] = useState<boolean>(true);
 
   useEffect(() => {
-    const savedTheme = (localStorage.getItem("codexpetra-theme") as ThemeOption) || "obsidian";
-    applyTheme(savedTheme);
-    fetchHealthStatus();
-  }, []);
+    let cancelled = false;
+    async function load() {
+      setLoadingOverview(true);
+      try {
+        const data = await fetchPortalOverview(branch);
+        if (!cancelled) setOverview(data);
+      } catch {
+        if (!cancelled) setOverview(null);
+      } finally {
+        if (!cancelled) setLoadingOverview(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [branch]);
+
+  const handleSelectBranchCard = (code: GatePaperCode) => {
+    setBranch(code, { syncUrl: false });
+    router.push(`/dashboard?branch=${code}`);
+  };
+
+  const quickAccess = [
+    {
+      title: "Official Syllabus",
+      description: `Browse complete ${branch} subject & topic weightage`,
+      href: branchHref("/syllabus"),
+      icon: BookOpen,
+      accent: "bg-blue-50 text-[#2563EB]",
+    },
+    {
+      title: "Previous Year Questions",
+      description: `Filter verified ${branch} PYQs by subject, topic & year`,
+      href: branchHref("/pyq"),
+      icon: History,
+      accent: "bg-purple-50 text-[#7C3AED]",
+    },
+    {
+      title: "Practice Arena",
+      description: `Solve ${branch} MCQ, MSQ & NAT questions with solutions`,
+      href: branchHref("/practice"),
+      icon: PenTool,
+      accent: "bg-blue-50 text-[#2563EB]",
+    },
+    {
+      title: "Mock Tests",
+      description: `Full-length & subject-wise timed tests for GATE ${branch}`,
+      href: branchHref("/mock-tests"),
+      icon: Timer,
+      accent: "bg-purple-50 text-[#7C3AED]",
+    },
+  ];
+
+  const popularSubjects = overview?.popular_subjects?.slice(0, 6) || [];
+  const recentQuestions = overview?.recent_questions?.slice(0, 4) || [];
+  const stats = overview?.stats;
 
   return (
-    <div className="min-h-screen flex flex-col justify-between p-6 md:p-12 transition-colors duration-300">
-      {/* Top Header */}
-      <header className="max-w-6xl w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 pb-8 border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-4">
-          <div className="relative w-12 h-12 shrink-0 rounded-xl overflow-hidden shadow-lg border border-[var(--border-subtle)] bg-white/5">
-            <Image
-              src="/images/codexpetra-logo.jpg"
-              alt="CodexPetra Logo"
-              width={48}
-              height={48}
-              className="object-contain w-12 h-12"
-              priority
-            />
-          </div>
-          <div>
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              CodexPetra <span className="text-[#8B16F7]">GATE</span> Portal
-            </h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Computer Science & Information Technology (CS & IT)
-            </p>
-          </div>
-        </div>
+    <div className="min-h-screen flex flex-col bg-white text-slate-900">
+      <PublicNavbar />
 
-        {/* Theme Switcher Quick Toggle */}
-        <div className="flex items-center gap-2 bg-[var(--bg-surface)] p-1.5 rounded-xl border border-[var(--border-subtle)]">
-          <Palette className="w-4 h-4 text-[var(--accent-purple)] ml-2" />
-          <span className="text-xs font-medium text-[var(--text-secondary)] mr-1">
-            Theme:
-          </span>
-          <button
-            onClick={() => applyTheme("obsidian")}
-            className={`px-3 py-1 text-xs rounded-lg font-medium transition-all ${
-              currentTheme === "obsidian"
-                ? "bg-[#8B16F7] text-white shadow-md"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            Obsidian
-          </button>
-          <button
-            onClick={() => applyTheme("crisp")}
-            className={`px-3 py-1 text-xs rounded-lg font-medium transition-all ${
-              currentTheme === "crisp"
-                ? "bg-[#8B16F7] text-white shadow-md"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            Crisp White
-          </button>
-          <button
-            onClick={() => applyTheme("warm")}
-            className={`px-3 py-1 text-xs rounded-lg font-medium transition-all ${
-              currentTheme === "warm"
-                ? "bg-[#8B16F7] text-white shadow-md"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            Warm Study
-          </button>
-        </div>
-      </header>
-
-      {/* Main Content Body */}
-      <main className="max-w-6xl w-full mx-auto my-10 space-y-10">
+      <main className="flex-1">
         {/* Hero Section */}
-        <div className="text-center space-y-4 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#8B16F7]/10 text-[#C42BEE] border border-[#8B16F7]/30">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Phase 1 — Project Foundation Active</span>
+        <section className="border-b border-slate-200 bg-gradient-to-b from-blue-50/50 via-white to-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              <div className="lg:col-span-7 space-y-6">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 border border-purple-200 text-[#7C3AED] text-xs font-semibold">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Open Access GATE Preparation Platform • Zero Login Required</span>
+                </div>
+
+                <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.12]">
+                  Master GATE with{" "}
+                  <span className="text-[#2563EB]">Structured Syllabi</span>,{" "}
+                  <span className="text-[#7C3AED]">PYQs</span> & Real Mock Exams
+                </h1>
+
+                <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
+                  Pick your engineering paper and move seamlessly from syllabus topics and concept
+                  notes to topic-wise Previous Year Questions, practice sets, and full-length
+                  timed mock tests.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Link
+                    href={`/dashboard?branch=${branch}`}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors"
+                  >
+                    <span>Explore GATE {branch} Dashboard</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <Link
+                    href={branchHref("/syllabus")}
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-sm font-semibold transition-colors"
+                  >
+                    <BookOpen className="w-4 h-4 text-[#7C3AED]" />
+                    <span>View {branch} Syllabus</span>
+                  </Link>
+                  <Link
+                    href={branchHref("/mock-tests")}
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-purple-50 hover:bg-purple-100 text-[#7C3AED] text-sm font-semibold transition-colors"
+                  >
+                    <Timer className="w-4 h-4" />
+                    <span>Take Mock Test</span>
+                  </Link>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-6 pt-3 text-xs sm:text-sm text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
+                    6 Engineering Papers (CS, DA, EC, EE, ME, CE)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#7C3AED]" />
+                    MCQ, MSQ & NAT Practice Engine
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
+                    Instant Solutions & Analysis
+                  </span>
+                </div>
+              </div>
+
+              {/* Right Student Journey Card */}
+              <div className="lg:col-span-5">
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#7C3AED]">
+                        Active Paper Context
+                      </p>
+                      <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                        GATE {branchMeta.code} — {branchMeta.shortName}
+                      </h2>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-blue-50 text-[#2563EB] text-xs font-bold">
+                      {branch}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+                      <p className="text-xs text-slate-500">Syllabus Subjects</p>
+                      <p className="text-2xl font-bold text-slate-900 mt-0.5">
+                        {loadingOverview ? "—" : stats?.total_subjects ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+                      <p className="text-xs text-slate-500">Covered Topics</p>
+                      <p className="text-2xl font-bold text-slate-900 mt-0.5">
+                        {loadingOverview ? "—" : stats?.total_topics ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+                      <p className="text-xs text-slate-500">PYQs & Practice</p>
+                      <p className="text-2xl font-bold text-[#2563EB] mt-0.5">
+                        {loadingOverview ? "—" : stats?.total_questions ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+                      <p className="text-xs text-slate-500">Mock Tests</p>
+                      <p className="text-2xl font-bold text-[#7C3AED] mt-0.5">
+                        {loadingOverview ? "—" : stats?.total_mock_tests ?? 0}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-1">
+                    <p className="text-xs font-semibold text-slate-500 mb-2">
+                      Switch Branch Context Instantly:
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {GATE_BRANCHES.map((b) => (
+                        <button
+                          key={b.code}
+                          type="button"
+                          onClick={() => setBranch(b.code, { syncUrl: false })}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                            b.code === branch
+                              ? "bg-[#2563EB] text-white border-[#2563EB]"
+                              : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
+                          }`}
+                        >
+                          {b.code}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            Empowering Your <span className="bg-gradient-to-r from-[#8B16F7] via-[#C42BEE] to-[#FF791E] bg-clip-text text-transparent">GATE Journey</span>
-          </h2>
-          <p className="text-sm md:text-base text-[var(--text-secondary)] leading-relaxed">
-            High-performance EdTech platform tailored for GATE CSE aspirants. 
-            Structured learning paths, official PYQs, full-length timed mock tests, and real student analytics.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {!authLoading && user ? (
-              <>
-                <a
-                  href={user.is_onboarded ? "/dashboard" : "/checkin"}
-                  className="px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-[#8B16F7] to-[#C42BEE] text-white shadow-lg shadow-[#8B16F7]/25 hover:opacity-95 transition-all flex items-center gap-2"
+        </section>
+
+        {/* Quick Access Section */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+                Quick Access for GATE {branch}
+              </span>
+              <h2 className="text-2xl font-bold text-slate-900 mt-1">
+                Start Preparing in One Click
+              </h2>
+            </div>
+            <Link
+              href={branchHref("/dashboard")}
+              className="text-sm font-semibold text-[#2563EB] hover:underline inline-flex items-center gap-1"
+            >
+              <span>Open Full {branch} Dashboard</span>
+              <ChevronRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {quickAccess.map((card) => {
+              const Icon = card.icon;
+              return (
+                <Link
+                  key={card.title}
+                  href={card.href}
+                  className="group rounded-2xl border border-slate-200 bg-white p-5 hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between"
                 >
-                  <span>{user.is_onboarded ? "Continue to Dashboard" : "Complete Onboarding"}</span>
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => logout()}
-                  className="px-6 py-3 rounded-xl font-bold text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[#8B16F7] transition-all"
-                >
-                  Sign Out ({user.full_name})
-                </button>
-              </>
+                  <div>
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 ${card.accent}`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 group-hover:text-[#2563EB] transition-colors">
+                      {card.title}
+                    </h3>
+                    <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+                      {card.description}
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#2563EB]">
+                    <span>Launch Module</span>
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Branch Selection Cards */}
+        <section className="bg-slate-50/70 border-y border-slate-200 py-14">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl mb-8">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#7C3AED]">
+                Choose Your Engineering Stream
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
+                Dedicated Branch Portals
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 mt-2">
+                Select a GATE paper to lock your preparation workspace exclusively to that
+                branch&apos;s official syllabus, PYQs, and mock exams.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {GATE_BRANCHES.map((item) => {
+                const isSelected = item.code === branch;
+                const matchedBackend = overview?.branches?.find(
+                  (b) => b.code === item.backendBranchCode || b.paper_code === item.code
+                );
+                return (
+                  <div
+                    key={item.code}
+                    className={`rounded-2xl bg-white border p-6 transition-all flex flex-col justify-between ${
+                      isSelected
+                        ? "border-[#2563EB] ring-2 ring-blue-100 shadow-sm"
+                        : "border-slate-200 hover:border-blue-300 hover:shadow-md"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span
+                          className="px-3 py-1 rounded-lg text-xs font-bold text-white"
+                          style={{ backgroundColor: item.accentHex }}
+                        >
+                          GATE {item.code}
+                        </span>
+                        {isSelected && (
+                          <span className="text-[11px] font-semibold text-[#2563EB] bg-blue-50 px-2.5 py-0.5 rounded-full">
+                            Active Paper
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-lg font-bold text-slate-900">{item.name}</h3>
+                      <p className="text-sm text-slate-600 mt-2 leading-relaxed">{item.tagline}</p>
+
+                      {matchedBackend && (
+                        <div className="flex items-center gap-4 mt-4 text-xs text-slate-500 font-medium">
+                          <span>{matchedBackend.subjects_count ?? 0} Subjects</span>
+                          <span>•</span>
+                          <span>{matchedBackend.topics_count ?? 0} Topics</span>
+                          <span>•</span>
+                          <span>{matchedBackend.questions_count ?? 0} Questions</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectBranchCard(item.code)}
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2563EB] hover:text-blue-700"
+                      >
+                        <GraduationCap className="w-4 h-4" />
+                        <span>Open {item.code} Dashboard</span>
+                      </button>
+                      <Link
+                        href={`/syllabus?branch=${item.code}`}
+                        className="text-xs font-semibold text-slate-600 hover:text-[#7C3AED]"
+                      >
+                        Syllabus →
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Popular Subjects & Recently Added Questions */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-14">
+          {/* Popular Subjects */}
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+                  GATE {branch} Core Curriculum
+                </span>
+                <h2 className="text-2xl font-bold text-slate-900 mt-1">
+                  Popular {branchMeta.shortName} Subjects
+                </h2>
+              </div>
+              <Link
+                href={branchHref("/subjects")}
+                className="text-sm font-semibold text-[#2563EB] hover:underline inline-flex items-center gap-1"
+              >
+                <span>Explore All {branch} Subjects</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            {loadingOverview ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {[1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-36 rounded-2xl border border-slate-200 bg-slate-50 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : popularSubjects.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {popularSubjects.map((sub) => (
+                  <Link
+                    key={sub.id}
+                    href={branchHref(`/subjects/${sub.slug}`)}
+                    className="group rounded-2xl border border-slate-200 bg-white p-5 hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C3AED] bg-purple-50 px-2.5 py-0.5 rounded-full">
+                          <Layers className="w-3 h-3" />
+                          {sub.topics_count ?? sub.topics?.length ?? 0} Topics
+                        </span>
+                        <span className="text-xs font-semibold text-slate-500">
+                          Section #{sub.order_index}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-bold text-slate-900 group-hover:text-[#2563EB] transition-colors">
+                        {sub.name}
+                      </h3>
+                      <p className="text-xs text-slate-600 mt-1.5 line-clamp-2">
+                        {sub.description || `Explore complete GATE ${branch} syllabus topics, PYQs, and notes for ${sub.name}.`}
+                      </p>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#2563EB]">
+                      <span>View Subject Details</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                    </div>
+                  </Link>
+                ))}
+              </div>
             ) : (
-              <>
-                <a
-                  href="/api/auth/login?next=/dashboard"
-                  className="px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-[#8B16F7] to-[#C42BEE] text-white shadow-lg shadow-[#8B16F7]/25 hover:opacity-95 transition-all flex items-center gap-2"
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+                <p className="text-sm font-medium text-slate-700">
+                  No subjects found yet for GATE {branch}. Switch branches or explore the syllabus page.
+                </p>
+                <Link
+                  href={branchHref("/syllabus")}
+                  className="inline-flex items-center gap-1.5 mt-3 text-sm font-semibold text-[#2563EB] hover:underline"
                 >
-                  <span>Sign In with CodexPetra</span>
-                  <Sparkles className="w-4 h-4" />
-                </a>
-                <a
-                  href="/api/auth/login?next=/learning-path"
-                  className="px-6 py-3 rounded-xl font-bold text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[#8B16F7] transition-all"
-                >
-                  Learning Path
-                </a>
-              </>
+                  Open Syllabus Explorer <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
             )}
           </div>
-        </div>
 
-        {/* Live System Architecture Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Frontend Card */}
-          <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4 shadow-sm hover:border-[var(--accent-purple)]/50 transition-all">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-xl bg-[#8B16F7]/15 flex items-center justify-center text-[#C42BEE]">
-                <ShieldCheck className="w-5 h-5" />
+          {/* Recently Added Questions */}
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#7C3AED]">
+                  Freshly Added Problem Bank
+                </span>
+                <h2 className="text-2xl font-bold text-slate-900 mt-1">
+                  Recently Added GATE {branch} Questions
+                </h2>
               </div>
-              <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Active
-              </span>
-            </div>
-            <div>
-              <h3 className="font-semibold text-[var(--text-primary)]">
-                Next.js 16 + React 19
-              </h3>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">
-                Modern App Router, TypeScript, and Tailwind CSS v4 styling engine.
-              </p>
-            </div>
-            <div className="pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] space-y-1">
-              <div className="flex justify-between">
-                <span>Domain</span>
-                <span className="font-mono text-[var(--text-primary)]">localhost:3000</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Theme Engine</span>
-                <span className="font-mono text-[#C42BEE] capitalize">{currentTheme}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Backend Card (Live Round-Trip Monitor) */}
-          <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4 shadow-sm hover:border-[var(--accent-purple)]/50 transition-all">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-xl bg-[#8B16F7]/15 flex items-center justify-center text-[#C42BEE]">
-                <Server className="w-5 h-5" />
-              </div>
-              <button
-                onClick={fetchHealthStatus}
-                title="Refresh Status"
-                className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1 p-1"
+              <Link
+                href={branchHref("/pyq")}
+                className="text-sm font-semibold text-[#2563EB] hover:underline inline-flex items-center gap-1"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              </button>
+                <span>Browse Question Bank</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
             </div>
-            <div>
-              <h3 className="font-semibold text-[var(--text-primary)]">
-                Django REST API
-              </h3>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">
-                Business logic, evaluation integrity, CORS middleware, and authentication.
-              </p>
-            </div>
-            <div className="pt-2 border-t border-[var(--border-subtle)] text-xs space-y-2">
-              {loading ? (
-                <div className="text-[var(--text-muted)] flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                  Checking API connection...
+
+            {recentQuestions.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {recentQuestions.map((q) => (
+                  <Link
+                    key={q.id}
+                    href={branchHref(q.is_pyq ? "/pyq" : "/practice", {
+                      subject: q.subject_slug,
+                      questionId: q.id,
+                    })}
+                    className="group rounded-2xl border border-slate-200 bg-white p-5 hover:border-blue-300 hover:shadow-sm transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                        <span className="px-2 py-0.5 rounded bg-blue-50 text-[#2563EB] text-[11px] font-bold">
+                          {q.question_type}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-purple-50 text-[#7C3AED] text-[11px] font-semibold">
+                          {q.is_pyq && q.pyq_year ? `GATE ${q.pyq_year}` : "Practice"}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-medium">
+                          {q.difficulty}
+                        </span>
+                        <span className="text-xs text-slate-500 ml-auto font-medium">
+                          {q.subject_name}
+                        </span>
+                      </div>
+                      <p className="text-sm font-medium text-slate-800 line-clamp-2 leading-relaxed">
+                        {q.statement}
+                      </p>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#2563EB]">
+                      <span>{q.topic_name || "Solve Question"}</span>
+                      <span className="inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                        Solve Now <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <p className="text-sm text-slate-600">
+                  Explore GATE {branch} questions directly in our PYQ Archive and Practice Arena.
+                </p>
+                <div className="flex gap-3">
+                  <Link
+                    href={branchHref("/pyq")}
+                    className="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-semibold"
+                  >
+                    Open PYQs
+                  </Link>
+                  <Link
+                    href={branchHref("/practice")}
+                    className="px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold"
+                  >
+                    Open Practice
+                  </Link>
                 </div>
-              ) : health ? (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-emerald-500 font-medium">
-                    <span className="flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Status
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Study Resources Banner */}
+        <section className="bg-blue-50/50 border-t border-slate-200 py-14">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#7C3AED]">
+                  Curated Preparation Toolkit
+                </span>
+                <h2 className="text-2xl font-bold text-slate-900 mt-1">
+                  Preparation Resources & Revision Guides
+                </h2>
+              </div>
+              <Link
+                href={branchHref("/resources")}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2563EB] hover:underline"
+              >
+                <Compass className="w-4 h-4" />
+                <span>Explore Study Resources</span>
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {RESOURCE_HIGHLIGHTS.map((res) => (
+                <Link
+                  key={res.title}
+                  href={branchHref(res.href)}
+                  className="rounded-2xl bg-white border border-slate-200 p-6 hover:border-purple-300 hover:shadow-md transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#7C3AED] bg-purple-50 px-2.5 py-1 rounded-full mb-3">
+                      <FileText className="w-3 h-3" />
+                      {res.tag}
                     </span>
-                    <span className="font-mono uppercase">{health.status}</span>
+                    <h3 className="text-base font-bold text-slate-900">{res.title}</h3>
+                    <p className="text-sm text-slate-600 mt-2 leading-relaxed">{res.description}</p>
                   </div>
-                  <div className="flex justify-between text-[var(--text-muted)]">
-                    <span>Endpoint</span>
-                    <span className="font-mono text-[var(--text-primary)]">/api/v1/health/</span>
+                  <div className="mt-4 pt-3 border-t border-slate-100 text-xs font-semibold text-[#2563EB] inline-flex items-center gap-1">
+                    <span>Open Resource</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </div>
-                  <div className="flex justify-between text-[var(--text-muted)]">
-                    <span>API Version</span>
-                    <span className="font-mono text-[var(--text-primary)]">{health.version}</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-amber-500 text-xs">
-                  <p className="font-medium">Backend not reached</p>
-                  <p className="text-[var(--text-muted)] text-[10px] mt-0.5">
-                    Run: <code className="font-mono text-[var(--text-primary)]">backend/.venv/bin/python backend/manage.py runserver</code>
-                  </p>
-                </div>
-              )}
+                </Link>
+              ))}
             </div>
           </div>
-
-          {/* Database Card */}
-          <div className="p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4 shadow-sm hover:border-[var(--accent-purple)]/50 transition-all">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-xl bg-[#FF791E]/15 flex items-center justify-center text-[#FF791E]">
-                <Database className="w-5 h-5" />
-              </div>
-              <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                PostgreSQL
-              </span>
-            </div>
-            <div>
-              <h3 className="font-semibold text-[var(--text-primary)]">
-                Supabase Dedicated DB
-              </h3>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">
-                Relational schema for student progress, official syllabus, questions, and attempts.
-              </p>
-            </div>
-            <div className="pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] space-y-1">
-              <div className="flex justify-between">
-                <span>Database Engine</span>
-                <span className="font-mono text-[var(--text-primary)] capitalize">
-                  {health?.database.engine || "Configured (PostgreSQL/SQLite)"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Connection Status</span>
-                <span className="font-mono text-emerald-500">
-                  {health?.database.connected ? "Connected" : "Standby"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Three Themes Preview Showcase */}
-        <div className="p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                Three Complete Theme Modes
-              </h3>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Click any card below to test the full-app theme transition in real time:
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Theme 1: Obsidian */}
-            <div
-              onClick={() => applyTheme("obsidian")}
-              className={`cursor-pointer p-4 rounded-xl border-2 transition-all bg-[#09090D] text-white ${
-                currentTheme === "obsidian"
-                  ? "border-[#8B16F7] shadow-lg shadow-[#8B16F7]/20 ring-2 ring-[#8B16F7]/30"
-                  : "border-[#232536] hover:border-[#8B16F7]/50"
-              }`}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <span className="font-semibold text-sm">1. Obsidian Black</span>
-                {currentTheme === "obsidian" && (
-                  <CheckCircle2 className="w-4 h-4 text-[#C42BEE]" />
-                )}
-              </div>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Near-black `#09090D` background, subtle borders, white text, and `#8B16F7` purple actions.
-              </p>
-              <div className="mt-4 flex gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-[#09090D] border border-white/20"></span>
-                <span className="w-5 h-5 rounded-full bg-[#8B16F7]"></span>
-                <span className="w-5 h-5 rounded-full bg-[#C42BEE]"></span>
-                <span className="w-5 h-5 rounded-full bg-[#FF791E]"></span>
-              </div>
-            </div>
-
-            {/* Theme 2: Crisp White */}
-            <div
-              onClick={() => applyTheme("crisp")}
-              className={`cursor-pointer p-4 rounded-xl border-2 transition-all bg-[#FFFFFF] text-[#111827] ${
-                currentTheme === "crisp"
-                  ? "border-[#8B16F7] shadow-lg shadow-[#8B16F7]/20 ring-2 ring-[#8B16F7]/30"
-                  : "border-[#E2E8F0] hover:border-[#8B16F7]/50"
-              }`}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <span className="font-semibold text-sm">2. Crisp White</span>
-                {currentTheme === "crisp" && (
-                  <CheckCircle2 className="w-4 h-4 text-[#8B16F7]" />
-                )}
-              </div>
-              <p className="text-xs text-[#4B5563] leading-relaxed">
-                Pure `#FFFFFF` background, high-contrast dark text, clean borders, and purple highlights.
-              </p>
-              <div className="mt-4 flex gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-[#FFFFFF] border border-zinc-300"></span>
-                <span className="w-5 h-5 rounded-full bg-[#8B16F7]"></span>
-                <span className="w-5 h-5 rounded-full bg-[#C42BEE]"></span>
-                <span className="w-5 h-5 rounded-full bg-[#FF791E]"></span>
-              </div>
-            </div>
-
-            {/* Theme 3: Warm Study */}
-            <div
-              onClick={() => applyTheme("warm")}
-              className={`cursor-pointer p-4 rounded-xl border-2 transition-all bg-[#FBF8F1] text-[#2A241F] ${
-                currentTheme === "warm"
-                  ? "border-[#8B16F7] shadow-lg shadow-[#8B16F7]/20 ring-2 ring-[#8B16F7]/30"
-                  : "border-[#E3D9C6] hover:border-[#8B16F7]/50"
-              }`}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <span className="font-semibold text-sm">3. Warm Study Mode</span>
-                {currentTheme === "warm" && (
-                  <CheckCircle2 className="w-4 h-4 text-[#8B16F7]" />
-                )}
-              </div>
-              <p className="text-xs text-[#5C5248] leading-relaxed">
-                Parchment `#FBF8F1` background, warm typography, gentle for long study sessions.
-              </p>
-              <div className="mt-4 flex gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-[#FBF8F1] border border-[#CDC0A6]"></span>
-                <span className="w-5 h-5 rounded-full bg-[#8B16F7]"></span>
-                <span className="w-5 h-5 rounded-full bg-[#C42BEE]"></span>
-                <span className="w-5 h-5 rounded-full bg-[#FF791E]"></span>
-              </div>
-            </div>
-          </div>
-        </div>
+        </section>
       </main>
 
-      {/* Footer */}
-      <footer className="max-w-6xl w-full mx-auto pt-8 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
-        <div>
-          © 2026 <strong className="text-[var(--text-primary)]">CodexPetra</strong>. All rights reserved.
-        </div>
-        <div className="flex items-center gap-6">
-          <span>Phase 1 Verification Complete</span>
-          <span className="font-mono text-[#8B16F7]">gate.codexpetra.com</span>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

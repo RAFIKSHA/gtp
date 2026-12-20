@@ -202,7 +202,7 @@ REST_FRAMEWORK = {
         "apps.students.sso.CodexPetraSSOAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
+        "rest_framework.permissions.AllowAny",
     ],
 }
 

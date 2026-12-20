@@ -23,8 +23,12 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { AnalyticsDashboardResponse } from "@/types/analytics";
 import { apiClient } from "@/lib/api/client";
+import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
+import { BranchSwitcher } from "@/components/navigation/BranchSwitcher";
+import { useBranch } from "@/context/BranchContext";
 
 export default function AnalyticsPage() {
+  const { branch, branchHref } = useBranch();
   const [data, setData] = useState<AnalyticsDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +38,7 @@ export default function AnalyticsPage() {
     setError(null);
     try {
       const result = await apiClient<AnalyticsDashboardResponse>("/api/v1/analytics/dashboard/", {
+        params: { branch },
         cache: "no-store",
       });
       setData(result);
@@ -46,7 +51,8 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     fetchAnalytics();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branch]);
 
   if (loading) {
     return (
@@ -77,6 +83,15 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-8">
+      <Breadcrumbs
+        items={[
+          { label: `GATE ${branch}`, href: branchHref("/dashboard") },
+          { label: "Analytics" },
+        ]}
+      />
+      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+        <BranchSwitcher compact />
+      </div>
       {/* Top Banner */}
       <div className="pb-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

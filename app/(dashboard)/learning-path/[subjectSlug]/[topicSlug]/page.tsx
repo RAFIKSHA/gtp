@@ -17,6 +17,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import NotesRenderer from "@/components/learning/NotesRenderer";
 import { fetchTopicDetail, toggleTopicCompletion } from "@/lib/api/questions";
+import { useBranch } from "@/context/BranchContext";
+import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import type { TopicDetailResponse } from "@/types/question";
 
 interface TopicNotesPageProps {
@@ -33,6 +35,7 @@ function TopicNotesContent({
   subjectSlug: string;
   topicSlug: string;
 }) {
+  const { branch, branchHref } = useBranch();
   const [topic, setTopic] = useState<TopicDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -119,29 +122,14 @@ function TopicNotesContent({
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-16">
       {/* Breadcrumb Navigation */}
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]"
-      >
-        <Link
-          href="/learning-path"
-          className="hover:text-[var(--text-primary)] transition-colors flex items-center gap-1"
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Guided Learning</span>
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5" />
-        <Link
-          href="/learning-path"
-          className="hover:text-[var(--text-primary)] transition-colors"
-        >
-          {topic.subject.name}
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5" />
-        <span className="text-[var(--text-primary)] font-semibold truncate">
-          {topic.name}
-        </span>
-      </nav>
+      <Breadcrumbs
+        items={[
+          { label: `GATE ${branch}`, href: branchHref("/dashboard") },
+          { label: "Syllabus", href: branchHref("/syllabus") },
+          { label: topic.subject.name, href: branchHref(`/subjects/${topic.subject.slug}`) },
+          { label: topic.name },
+        ]}
+      />
 
       {/* Topic Header Card */}
       <header className="p-6 md:p-8 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-sm space-y-4">
@@ -194,7 +182,7 @@ function TopicNotesContent({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Link href={`/practice?subject=${topic.subject.slug}&topic=${topic.slug}`}>
+          <Link href={branchHref("/practice", { subject: topic.subject.slug, topic: topic.slug })}>
             <Button
               variant="gradient"
               size="sm"
@@ -204,13 +192,18 @@ function TopicNotesContent({
               Start Practice ({topic.questions_count} Questions)
             </Button>
           </Link>
-          <Link href="/learning-path">
+          <Link href={branchHref("/pyq", { subject: topic.subject.slug, topic: topic.slug })}>
+            <Button variant="secondary" size="sm">
+              Topic PYQs
+            </Button>
+          </Link>
+          <Link href={branchHref(`/subjects/${topic.subject.slug}`)}>
             <Button
               variant="ghost"
               size="sm"
               leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
             >
-              All Topics
+              Back to {topic.subject.name}
             </Button>
           </Link>
         </div>
@@ -261,13 +254,18 @@ function TopicNotesContent({
           >
             {topic.is_completed ? "Marked Complete" : "Mark as Complete"}
           </Button>
-          <Link href={`/practice?subject=${topic.subject.slug}&topic=${topic.slug}`}>
+          <Link href={branchHref("/practice", { subject: topic.subject.slug, topic: topic.slug })}>
             <Button
               variant="gradient"
               size="sm"
               rightIcon={<ArrowRight className="w-4 h-4" />}
             >
               Start Practice
+            </Button>
+          </Link>
+          <Link href={branchHref("/pyq", { subject: topic.subject.slug, topic: topic.slug })}>
+            <Button variant="secondary" size="sm">
+              Topic PYQs
             </Button>
           </Link>
         </div>
@@ -277,7 +275,7 @@ function TopicNotesContent({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
         {topic.previous_topic ? (
           <Link
-            href={`/learning-path/${topic.subject.slug}/${topic.previous_topic.slug}`}
+            href={branchHref(`/learning-path/${topic.subject.slug}/${topic.previous_topic.slug}`)}
             className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[#8B16F7]/50 transition-all flex items-center gap-3 group"
           >
             <ArrowLeft className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[#8B16F7] shrink-0" />
@@ -296,7 +294,7 @@ function TopicNotesContent({
 
         {topic.next_topic ? (
           <Link
-            href={`/learning-path/${topic.subject.slug}/${topic.next_topic.slug}`}
+            href={branchHref(`/learning-path/${topic.subject.slug}/${topic.next_topic.slug}`)}
             className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[#8B16F7]/50 transition-all flex items-center justify-end text-right gap-3 group"
           >
             <div className="min-w-0">

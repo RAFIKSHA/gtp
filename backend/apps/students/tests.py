@@ -75,12 +75,15 @@ class GateSSOSecurityAndLinkingTests(TestCase):
         }
         return jwt.encode(payload, self.priv_key, algorithm="RS256", headers={"kid": "k1"})
 
-    def test_unauthenticated_and_spoofed_admin_blocked(self):
-        # Student endpoints must reject unauthenticated requests (no student_aspirant fallback)
-        self.assertEqual(self.client.get("/api/v1/students/profile/").status_code, 401)
-        self.assertEqual(self.client.get("/api/v1/analytics/dashboard/").status_code, 401)
-        self.assertEqual(self.client.get("/api/v1/mock-tests/").status_code, 401)
-        self.assertEqual(self.client.get("/api/v1/questions/practice/").status_code, 401)
+    def test_public_student_access_and_spoofed_admin_blocked(self):
+        # Student preparation endpoints are open-access (no mandatory login wall)
+        self.assertEqual(self.client.get("/api/v1/students/profile/").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/analytics/dashboard/?branch=CS").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/mock-tests/?branch=CS").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/questions/practice/?branch=CS").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/academics/overview/?branch=CS").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/questions/filters/?branch=CS").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/v1/mock-tests/by-id/{self.mock_test.id}/").status_code, 200)
 
         # Spoofed admin headers/params must never grant admin access
         res = self.client.get(
@@ -89,6 +92,46 @@ class GateSSOSecurityAndLinkingTests(TestCase):
             HTTP_X_CODEXPETRA_ROLE="admin",
         )
         self.assertIn(res.status_code, (401, 403))
+
+    def test_branch_isolation_across_subjects_questions_and_mock_tests(self):
+        da_paper = GatePaper.objects.create(code="DA", name="Data Science & AI", is_active=True)
+        da_subj = Subject.objects.create(paper=da_paper, name="Machine Learning", code="ML", slug="ml-da", order_index=1)
+        da_topic = Topic.objects.create(subject=da_subj, name="Regression", slug="regression-da", order_index=1)
+        Question.objects.create(
+            topic=da_topic,
+            question_type="MCQ",
+            statement="Linear regression minimizes?",
+            options=["MSE", "Cross-Entropy", "Hinge", "KL"],
+            correct_answer=0,
+            detailed_explanation="Ordinary least squares minimizes MSE.",
+            marks=1,
+            negative_mark=0.33,
+            is_pyq=True,
+            pyq_year=2024,
+        )
+        MockTest.objects.create(
+            title="GATE DA Mock 1",
+            slug="gate-da-mock-1",
+            paper=da_paper,
+            duration_minutes=60,
+            total_marks=100,
+            total_questions=1,
+        )
+
+        # DA queries must return DA content and never mix CS subjects/questions/tests
+        da_overview = self.client.get("/api/v1/academics/overview/?branch=DA").json()
+        da_sub_slugs = [s["slug"] for s in da_overview["popular_subjects"]]
+        self.assertEqual(da_sub_slugs, ["ml-da"])
+
+        da_questions = self.client.get("/api/v1/questions/practice/?branch=DA").json()
+        self.assertEqual(len(da_questions), 1)
+        self.assertEqual(da_questions[0]["subject_slug"], "ml-da")
+
+        da_tests = self.client.get("/api/v1/mock-tests/?branch=DA").json()
+        self.assertEqual([t["slug"] for t in da_tests], ["gate-da-mock-1"])
+
+        da_filters = self.client.get("/api/v1/questions/filters/?branch=DA&is_pyq=true").json()
+        self.assertEqual(da_filters["years"], [2024])
 
     def test_new_student_oidc_onboarding_and_no_duplicate_on_email_change(self):
         central_id = uuid.uuid4()

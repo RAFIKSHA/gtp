@@ -21,6 +21,9 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
+import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
+import { useBranch } from "@/context/BranchContext";
+import { apiClient } from "@/lib/api/client";
 import { MockTestResultResponse } from "@/types/mockTest";
 
 interface ResultsPageProps {
@@ -31,6 +34,7 @@ interface ResultsPageProps {
 
 function ResultsContent({ testId }: { testId: string }) {
   const searchParams = useSearchParams();
+  const { branch, branchHref } = useBranch();
   const attemptId = searchParams.get("attemptId");
 
   const [result, setResult] = useState<MockTestResultResponse | null>(null);
@@ -50,9 +54,10 @@ function ResultsContent({ testId }: { testId: string }) {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/proxy/v1/mock-tests/attempts/${attemptId}/results/`);
-        if (!res.ok) throw new Error("Could not load exam evaluation results from server");
-        const data: MockTestResultResponse = await res.json();
+        const data = await apiClient<MockTestResultResponse>(
+          `/api/v1/mock-tests/attempts/${attemptId}/results/`,
+          { cache: "no-store" }
+        );
         setResult(data);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Error loading results");
@@ -85,7 +90,7 @@ function ResultsContent({ testId }: { testId: string }) {
         <AlertCircle className="w-10 h-10 text-rose-400 mx-auto" />
         <h2 className="text-lg font-bold text-[var(--text-primary)]">Scorecard Unavailable</h2>
         <p className="text-xs text-[var(--text-secondary)]">{error}</p>
-        <Link href="/mock-tests">
+        <Link href={branchHref("/mock-tests")}>
           <Button variant="secondary">Back to Mock Tests</Button>
         </Link>
       </div>
@@ -105,10 +110,18 @@ function ResultsContent({ testId }: { testId: string }) {
   return (
     <div className="space-y-8">
       {/* Top Breadcrumb & Actions */}
+      <Breadcrumbs
+        items={[
+          { label: `GATE ${branch}`, href: branchHref("/dashboard") },
+          { label: "Mock Tests", href: branchHref("/mock-tests") },
+          { label: result.test_title || "Test" },
+          { label: "Result & Detailed Analysis" },
+        ]}
+      />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
         <div>
           <Link
-            href="/mock-tests"
+            href={branchHref("/mock-tests")}
             className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center gap-1 mb-1 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Mock Tests

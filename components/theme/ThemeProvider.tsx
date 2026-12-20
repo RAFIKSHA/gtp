@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { Theme, ThemeContext } from "@/context/ThemeContext";
 
-const THEME_STORAGE_KEY = "codexpetra-theme";
-const DEFAULT_THEME: Theme = "obsidian";
+const THEME_STORAGE_KEY = "codexpetra-gate-theme";
+const DEFAULT_THEME: Theme = "crisp";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(DEFAULT_THEME);

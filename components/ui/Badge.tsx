@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?:
     | "default"
+    | "blue"
     | "purple"
     | "magenta"
     | "orange"
@@ -30,19 +31,21 @@ export function Badge({
 
   const variantStyles = {
     default:
-      "bg-[var(--border-subtle)] text-[var(--text-secondary)] border border-[var(--border-strong)]",
+      "bg-slate-100 text-slate-700 border border-slate-200",
+    blue:
+      "bg-blue-50 text-blue-700 border border-blue-200",
     purple:
-      "bg-[#8B16F7]/15 text-[#C42BEE] border border-[#8B16F7]/30",
+      "bg-purple-50 text-[#7C3AED] border border-purple-200",
     magenta:
-      "bg-[#C42BEE]/15 text-[#C42BEE] border border-[#C42BEE]/30",
+      "bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200",
     orange:
-      "bg-[#FF791E]/15 text-[#FF791E] border border-[#FF791E]/30",
+      "bg-orange-50 text-orange-700 border border-orange-200",
     success:
-      "bg-emerald-500/15 text-emerald-500 border border-emerald-500/30",
+      "bg-emerald-50 text-emerald-700 border border-emerald-200",
     warning:
-      "bg-amber-500/15 text-amber-500 border border-amber-500/30",
+      "bg-amber-50 text-amber-700 border border-amber-200",
     destructive:
-      "bg-rose-500/15 text-rose-500 border border-rose-500/30",
+      "bg-rose-50 text-rose-700 border border-rose-200",
     outline:
       "bg-transparent text-[var(--text-secondary)] border border-[var(--border-strong)]",
   };

@@ -1,8 +1,11 @@
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-from rest_framework import status
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from apps.academics.models import Subject
+from apps.academics.views import filter_subjects_by_branch
 from apps.questions.models import Question, StudentAttempt, Bookmark
 from apps.questions.serializers import (
     QuestionListSerializer,
@@ -14,14 +17,25 @@ from apps.students.views import _get_current_student_profile
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def practice_questions_list(request):
     """
     Returns filtered questions for practice or PYQ archive.
+    Supports strict branch/paper, subject, topic, type, difficulty, year, and search filters.
     Strips correct answers and explanations for exam integrity.
     """
     student_profile = _get_current_student_profile(request)
-    queryset = Question.objects.select_related("topic", "topic__subject").all()
+    queryset = Question.objects.select_related("topic", "topic__subject", "topic__subject__branch").all()
+
+    branch_param = request.GET.get("branch")
+    paper_param = request.GET.get("paper")
+    if branch_param or paper_param:
+        scoped_subjects = filter_subjects_by_branch(
+            Subject.objects.filter(is_active=True, is_published=True),
+            branch_param,
+            paper_param,
+        )
+        queryset = queryset.filter(topic__subject__in=scoped_subjects)
 
     # Filters
     subject_slug = request.GET.get("subject")
@@ -48,6 +62,22 @@ def practice_questions_list(request):
     if pyq_year:
         queryset = queryset.filter(pyq_year=int(pyq_year))
 
+    search_q = (request.GET.get("search") or "").strip()
+    if search_q:
+        queryset = queryset.filter(
+            Q(statement__icontains=search_q)
+            | Q(topic__name__icontains=search_q)
+            | Q(topic__subject__name__icontains=search_q)
+        )
+
+    sort_param = request.GET.get("sort")
+    if sort_param == "recent":
+        queryset = queryset.order_by("-created_at")
+
+    limit_param = request.GET.get("limit")
+    if limit_param and limit_param.isdigit():
+        queryset = queryset[: max(1, min(int(limit_param), 50))]
+
     serializer = QuestionListSerializer(
         queryset,
         many=True,
@@ -56,8 +86,44 @@ def practice_questions_list(request):
     return Response(serializer.data)
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def question_filters_meta(request):
+    """
+    Returns available subjects and PYQ years scoped to the requested branch.
+    """
+    branch_param = request.GET.get("branch")
+    paper_param = request.GET.get("paper")
+    is_pyq_param = request.GET.get("is_pyq")
+
+    scoped_subjects = filter_subjects_by_branch(
+        Subject.objects.filter(is_active=True, is_published=True).order_by("order_index", "name"),
+        branch_param,
+        paper_param,
+    )
+    questions_qs = Question.objects.filter(topic__subject__in=scoped_subjects)
+    if is_pyq_param is not None:
+        questions_qs = questions_qs.filter(is_pyq=is_pyq_param.lower() in ("true", "1", "yes"))
+
+    years = list(
+        questions_qs.exclude(pyq_year__isnull=True)
+        .values_list("pyq_year", flat=True)
+        .distinct()
+        .order_by("-pyq_year")
+    )
+    return Response(
+        {
+            "subjects": [{"id": s.id, "name": s.name, "slug": s.slug} for s in scoped_subjects],
+            "years": years,
+            "difficulties": ["Easy", "Medium", "Hard"],
+            "types": ["MCQ", "MSQ", "NAT"],
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def submit_question_answer(request, question_id):
     """
     Evaluates student answer according to official GATE marking criteria.
@@ -141,7 +207,7 @@ def submit_question_answer(request, question_id):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def toggle_bookmark(request, question_id):
     """
     Toggles bookmark status on a question for the current student.
@@ -166,7 +232,7 @@ def toggle_bookmark(request, question_id):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def student_bookmarks_list(request):
     """
     Returns all bookmarked questions saved by the student.

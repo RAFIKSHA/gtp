@@ -3,9 +3,10 @@ from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from apps.academics.views import resolve_branch_and_paper_codes
 from apps.students.views import _get_current_student_profile
 from apps.questions.models import StudentAttempt
 from apps.mock_tests.models import (
@@ -22,13 +23,25 @@ from apps.mock_tests.serializers import (
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def mock_tests_list(request):
     """
-    Returns all published mock tests with metadata and current student attempt history.
+    Returns all published mock tests filtered by branch/paper and test category,
+    along with the current student's attempt history.
     """
     student_profile = _get_current_student_profile(request)
-    tests = MockTest.objects.filter(is_published=True).order_by("duration_minutes", "-created_at")
+    tests = MockTest.objects.filter(is_published=True).select_related("paper").order_by("duration_minutes", "-created_at")
+
+    branch_param = request.GET.get("branch")
+    paper_param = request.GET.get("paper")
+    if branch_param or paper_param:
+        _, paper_code = resolve_branch_and_paper_codes(branch_param, paper_param)
+        if paper_code:
+            tests = tests.filter(paper__code__iexact=paper_code)
+
+    test_type = request.GET.get("type")
+    if test_type and test_type != "All":
+        tests = tests.filter(test_type__iexact=test_type)
 
     serializer = MockTestListSerializer(
         tests,
@@ -39,7 +52,7 @@ def mock_tests_list(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def mock_test_detail(request, slug):
     """
     Returns preview and instructions for a specific mock test before beginning the exam.
@@ -54,8 +67,24 @@ def mock_test_detail(request, slug):
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def mock_test_detail_by_id(request, test_id):
+    """
+    Returns preview and instructions for a specific mock test by UUID before starting.
+    """
+    student_profile = _get_current_student_profile(request)
+    test = get_object_or_404(MockTest, id=test_id, is_published=True)
+
+    serializer = MockTestListSerializer(
+        test,
+        context={"student_profile": student_profile}
+    )
+    return Response(serializer.data, status=status.HTTP_200_OK)
+
+
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def start_mock_test(request, test_id):
     """
     Starts or resumes an active exam session.
@@ -138,14 +167,17 @@ def start_mock_test(request, test_id):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def autosave_mock_test_answer(request, attempt_id):
     """
     Autosaves student answers and review marks periodically from the exam client.
     Checks server elapsed time to trigger auto-submit if time expires.
     """
     student_profile = _get_current_student_profile(request)
-    attempt = get_object_or_404(MockTestAttempt, id=attempt_id, student=student_profile)
+    if request.user and request.user.is_authenticated:
+        attempt = get_object_or_404(MockTestAttempt, id=attempt_id, student=student_profile)
+    else:
+        attempt = get_object_or_404(MockTestAttempt, id=attempt_id)
     if attempt.status != "in_progress":
         return Response(
             {"error": "This test has already been submitted.", "status": attempt.status},
@@ -192,13 +224,16 @@ def autosave_mock_test_answer(request, attempt_id):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def submit_mock_test(request, attempt_id):
     """
     Submits the test by student confirmation. Triggers server-side evaluation engine.
     """
     student_profile = _get_current_student_profile(request)
-    attempt = get_object_or_404(MockTestAttempt, id=attempt_id, student=student_profile)
+    if request.user and request.user.is_authenticated:
+        attempt = get_object_or_404(MockTestAttempt, id=attempt_id, student=student_profile)
+    else:
+        attempt = get_object_or_404(MockTestAttempt, id=attempt_id)
     if attempt.status != "in_progress":
         return Response(
             {"message": "Test was already submitted.", "attempt_id": str(attempt.id)},
@@ -224,13 +259,16 @@ def submit_mock_test(request, attempt_id):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def get_mock_test_results(request, attempt_id):
     """
     Returns full scorecard and unlocks mathematical solutions for a submitted exam attempt.
     """
     student_profile = _get_current_student_profile(request)
-    attempt = get_object_or_404(MockTestAttempt, id=attempt_id, student=student_profile)
+    if request.user and request.user.is_authenticated:
+        attempt = get_object_or_404(MockTestAttempt, id=attempt_id, student=student_profile)
+    else:
+        attempt = get_object_or_404(MockTestAttempt, id=attempt_id)
     if attempt.status == "in_progress":
         return Response(
             {"error": "Exam is still in progress. Solutions cannot be viewed before submission."},

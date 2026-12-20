@@ -31,17 +31,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantStyles = {
       primary:
-        "bg-[#8B16F7] hover:bg-[#780fd8] text-white shadow-md shadow-[#8B16F7]/25 focus:ring-[#8B16F7]",
+        "bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm focus:ring-[#2563EB]",
       gradient:
-        "bg-gradient-to-r from-[#8B16F7] via-[#C42BEE] to-[#FF791E] text-white shadow-md shadow-[#8B16F7]/30 hover:opacity-95 focus:ring-[#8B16F7]",
+        "bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 text-white shadow-sm focus:ring-[#2563EB]",
       secondary:
         "bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] focus:ring-[var(--border-strong)]",
       outline:
-        "bg-transparent border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] focus:ring-[var(--accent-purple)]",
+        "bg-transparent border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] focus:ring-[#2563EB]",
       ghost:
         "bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] focus:ring-[var(--border-subtle)]",
       danger:
-        "bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/20 focus:ring-rose-500",
+        "bg-rose-600 hover:bg-rose-700 text-white shadow-sm focus:ring-rose-500",
     };
 
     const sizeStyles = {

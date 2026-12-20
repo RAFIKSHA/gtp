@@ -6,9 +6,12 @@ import { Bookmark, Trash2, ArrowRight, Loader2, BookOpen } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { fetchBookmarkedQuestions, toggleQuestionBookmark } from "@/lib/api/questions";
+import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
+import { useBranch } from "@/context/BranchContext";
 import type { BookmarkItem } from "@/types/question";
 
 export default function BookmarksPage() {
+  const { branch, branchHref } = useBranch();
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -38,6 +41,12 @@ export default function BookmarksPage() {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
+      <Breadcrumbs
+        items={[
+          { label: `GATE ${branch}`, href: branchHref("/dashboard") },
+          { label: "Bookmarked Questions" },
+        ]}
+      />
       <div className="pb-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -53,7 +62,7 @@ export default function BookmarksPage() {
           </p>
         </div>
 
-        <Link href="/practice">
+        <Link href={branchHref("/practice")}>
           <Button variant="secondary" size="sm" leftIcon={<BookOpen className="w-3.5 h-3.5" />}>
             Practice More
           </Button>
@@ -122,7 +131,7 @@ export default function BookmarksPage() {
                   +{b.question.marks} Marks • {b.question.difficulty}
                 </span>
 
-                <Link href={`/practice?subject=${b.question.subject_slug}&topic=${b.question.topic_slug}`}>
+                <Link href={branchHref("/practice", { subject: b.question.subject_slug, topic: b.question.topic_slug })}>
                   <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
                     Practice Now
                   </Button>

@@ -3,82 +3,49 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  Compass,
   CheckCircle2,
-  Lock,
   ArrowRight,
   BookOpen,
   ChevronDown,
   ChevronUp,
   FileText,
-  Sparkles,
   Loader2,
-  GitBranch,
-  Layers,
+  History,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { fetchSubjects, fetchLearningBranches, toggleTopicCompletion, LearningBranch } from "@/lib/api/questions";
-import { fetchStudentProfile } from "@/lib/api/student";
-import type { SubjectItem, TopicItem } from "@/types/question";
+import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
+import { BranchSwitcher } from "@/components/navigation/BranchSwitcher";
+import { useBranch } from "@/context/BranchContext";
+import { fetchSubjects, toggleTopicCompletion } from "@/lib/api/questions";
+import type { SubjectItem } from "@/types/question";
 
 export default function GuidedLearningPage() {
+  const { branch, branchMeta, branchHref } = useBranch();
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
-  const [branches, setBranches] = useState<LearningBranch[]>([]);
-  const [selectedBranch, setSelectedBranch] = useState<string>("CSE");
-  const [selectedPaper, setSelectedPaper] = useState<string>("CS");
   const [loading, setLoading] = useState<boolean>(true);
   const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
 
-  // 1. Initial Load: Profile & Branches
   useEffect(() => {
-    async function initDiscipline() {
-      try {
-        const [profile, branchesList] = await Promise.all([
-          fetchStudentProfile().catch(() => null),
-          fetchLearningBranches().catch(() => []),
-        ]);
-
-        if (branchesList.length > 0) {
-          setBranches(branchesList);
-          // If student has enrolled branch or primary paper, select it
-          if (profile?.enrolled_branch_code) {
-            setSelectedBranch(profile.enrolled_branch_code);
-          } else if (branchesList[0]) {
-            setSelectedBranch(branchesList[0].code);
-          }
-        }
-
-        if (profile?.primary_paper) {
-          setSelectedPaper(profile.primary_paper);
-        }
-      } catch (err) {
-        console.error("Failed to initialize learning path:", err);
-      }
-    }
-    initDiscipline();
-  }, []);
-
-  // 2. Fetch Syllabus Subjects when selectedBranch or selectedPaper changes
-  useEffect(() => {
+    let active = true;
     async function loadSyllabus() {
       setLoading(true);
       try {
-        const data = await fetchSubjects(selectedPaper, selectedBranch);
+        const data = await fetchSubjects(branch, branchMeta.backendBranchCode);
+        if (!active) return;
         setSubjects(data);
-        if (data.length > 0) {
-          setExpandedSubject(data[0].slug);
-        } else {
-          setExpandedSubject(null);
-        }
-      } catch (err) {
-        console.error("Failed to load syllabus:", err);
+        setExpandedSubject(data.length > 0 ? data[0].slug : null);
+      } catch {
+        if (active) setSubjects([]);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     loadSyllabus();
-  }, [selectedBranch, selectedPaper]);
+    return () => {
+      active = false;
+    };
+  }, [branch, branchMeta.backendBranchCode]);
 
   const handleToggleCompletion = async (topicId: number, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -92,94 +59,63 @@ export default function GuidedLearningPage() {
           ),
         }))
       );
-    } catch (err) {
-      console.error("Failed to toggle completion:", err);
+    } catch {
+      // Ignore toggle errors
     }
   };
 
-  const activeBranchObj = branches.find((b) => b.code.toUpperCase() === selectedBranch.toUpperCase());
-
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl md:text-2xl font-bold text-[var(--text-primary)]">
-              Guided Learning Path
-            </h1>
-            <Badge variant="purple" size="sm">
-              {activeBranchObj ? `${activeBranchObj.name} (${activeBranchObj.code})` : "GATE CSE Syllabus"}
-            </Badge>
+      <div>
+        <Breadcrumbs
+          items={[
+            { label: `GATE ${branch}`, href: branchHref("/dashboard") },
+            { label: "Guided Learning Path" },
+          ]}
+        />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mt-2 border-b border-slate-200">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-extrabold text-slate-900">
+                Guided Learning Path
+              </h1>
+              <Badge variant="purple" size="sm">
+                GATE {branch} ({branchMeta.shortName})
+              </Badge>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              Follow the structured subject sequence for GATE {branch}. Study concept notes, mark
+              topics complete, and practice topic PYQs.
+            </p>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Follow the pedagogical sequence recommended for your academic branch. Master concept notes and mark topics complete.
-          </p>
-        </div>
 
-        <Link href="/subjects">
-          <Button variant="secondary" size="sm" leftIcon={<BookOpen className="w-3.5 h-3.5" />}>
-            Explore All Subjects
-          </Button>
-        </Link>
+          <div className="flex items-center gap-2">
+            <Link href={branchHref("/syllabus")}>
+              <Button variant="primary" size="sm" leftIcon={<BookOpen className="w-3.5 h-3.5" />}>
+                Official Syllabus
+              </Button>
+            </Link>
+            <Link href={branchHref("/subjects")}>
+              <Button variant="secondary" size="sm">
+                All Subjects
+              </Button>
+            </Link>
+          </div>
+        </div>
       </div>
 
-      {/* Dynamic Academic Discipline Selector Bar */}
-      <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-[#8B16F7]">
-            <GitBranch className="w-4 h-4" />
-          </div>
-          <div>
-            <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] tracking-wider">
-              Academic Branch
-            </span>
-            <div className="flex items-center gap-2 mt-0.5">
-              <select
-                value={selectedBranch}
-                onChange={(e) => setSelectedBranch(e.target.value)}
-                aria-label="Select Academic Branch"
-                className="text-xs font-semibold bg-[var(--bg-surface-elevated)] border border-[var(--border-strong)] rounded-lg px-2.5 py-1 text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[#8B16F7]"
-              >
-                {branches.length === 0 ? (
-                  <option value="CSE">Computer Science & Engineering (CSE)</option>
-                ) : (
-                  branches.map((b) => (
-                    <option key={b.id} value={b.code}>
-                      {b.name} ({b.code})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Paper Toggle */}
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] tracking-wider mr-1">
-            Target Paper:
-          </span>
-          {["CS", "DA"].map((paper) => (
-            <button
-              key={paper}
-              onClick={() => setSelectedPaper(paper)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all border ${
-                selectedPaper === paper
-                  ? "bg-[#8B16F7] text-white border-[#8B16F7] shadow-sm"
-                  : "bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              GATE {paper}
-            </button>
-          ))}
-        </div>
+      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+        <BranchSwitcher />
       </div>
 
       {loading ? (
         <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <Loader2 className="w-8 h-8 animate-spin text-[#8B16F7]" />
-          <p className="text-xs text-[var(--text-secondary)]">Loading syllabus from database...</p>
+          <Loader2 className="w-8 h-8 animate-spin text-[#2563EB]" />
+          <p className="text-xs text-slate-500">Loading GATE {branch} learning path...</p>
+        </div>
+      ) : subjects.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center text-sm text-slate-600">
+          No syllabus modules published yet for GATE {branch}. Switch branches above to explore available papers.
         </div>
       ) : (
         <div className="space-y-4">
@@ -190,60 +126,59 @@ export default function GuidedLearningPage() {
             return (
               <div
                 key={subject.id}
-                className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden transition-all shadow-sm"
+                className="rounded-2xl bg-white border border-slate-200 overflow-hidden transition-all shadow-sm"
               >
-                {/* Subject Header Row */}
                 <div
                   onClick={() => setExpandedSubject(isExpanded ? null : subject.slug)}
-                  className={`${
-                    subject.slug === "discrete-mathematics" ? "px-5 py-3.5" : "p-5"
-                  } flex items-center justify-between gap-4 cursor-pointer hover:bg-[var(--border-subtle)]/40 transition-colors`}
+                  className="p-5 flex items-center justify-between gap-4 cursor-pointer hover:bg-slate-50 transition-colors"
                 >
                   <div className="flex items-center gap-4 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#8B16F7]/12 flex items-center justify-center text-[#C42BEE] font-bold text-sm shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-[#2563EB] font-bold text-sm shrink-0">
                       {index + 1}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-bold text-sm md:text-base text-[var(--text-primary)] leading-snug">
+                      <h2 className="font-bold text-base text-slate-900 leading-snug">
                         {subject.name}
-                      </h3>
-                      {subject.slug !== "discrete-mathematics" && (
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5 line-clamp-1">
-                          {subject.description || `${subject.topics.length} Syllabus Topics`}
-                        </p>
-                      )}
+                      </h2>
+                      <p className="text-xs text-slate-600 mt-0.5 line-clamp-1">
+                        {subject.description || `${subject.topics.length} Syllabus Topics`}
+                      </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs font-medium text-[var(--text-muted)] hidden sm:inline">
+                    <Link
+                      href={branchHref(`/subjects/${subject.slug}`)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-xs font-semibold text-[#2563EB] hover:underline hidden sm:inline"
+                    >
+                      Subject Page
+                    </Link>
+                    <span className="text-xs font-medium text-slate-500 hidden sm:inline">
                       {completedCount} / {subject.topics.length} Complete
                     </span>
                     {isExpanded ? (
-                      <ChevronUp className="w-4 h-4 text-[var(--text-muted)]" />
+                      <ChevronUp className="w-4 h-4 text-slate-400" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-[var(--text-muted)]" />
+                      <ChevronDown className="w-4 h-4 text-slate-400" />
                     )}
                   </div>
                 </div>
 
-                {/* Expanded Topics List */}
                 {isExpanded && (
-                  <div className="p-5 pt-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] space-y-3">
-                    <div className="py-2 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="p-5 pt-0 border-t border-slate-100 bg-slate-50/50 space-y-3">
+                    <div className="py-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       Syllabus Topics
                     </div>
 
                     {subject.topics.length === 0 ? (
-                      <p className="text-xs text-[var(--text-muted)] italic">
-                        Topics will populate from database.
-                      </p>
+                      <p className="text-xs text-slate-500 italic">Topics will appear here once published.</p>
                     ) : (
                       <div className="space-y-2">
-                        {subject.topics.map((topic, tIndex) => (
+                        {subject.topics.map((topic) => (
                           <div
                             key={topic.id}
-                            className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-[var(--accent-purple)]/40 transition-all"
+                            className="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-blue-300 transition-all"
                           >
                             <div className="flex items-center gap-3">
                               <button
@@ -251,34 +186,42 @@ export default function GuidedLearningPage() {
                                 className={`w-5 h-5 rounded-md flex items-center justify-center transition-colors border ${
                                   topic.is_completed
                                     ? "bg-emerald-500 border-emerald-500 text-white"
-                                    : "border-[var(--border-strong)] text-transparent hover:border-emerald-500"
+                                    : "border-slate-300 text-transparent hover:border-emerald-500"
                                 }`}
                                 title={topic.is_completed ? "Completed" : "Mark as Completed"}
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                               </button>
                               <div>
-                                <p className="text-xs font-semibold text-[var(--text-primary)]">
+                                <Link
+                                  href={branchHref(`/learning-path/${subject.slug}/${topic.slug}`)}
+                                  className="text-xs sm:text-sm font-semibold text-slate-900 hover:text-[#2563EB]"
+                                >
                                   {topic.name}
-                                </p>
-                                <span className="text-[10px] text-[var(--text-muted)]">
-                                  {topic.questions_count} Practice Questions Available
+                                </Link>
+                                <span className="text-[11px] text-slate-500 block">
+                                  {topic.questions_count} Questions Available
                                 </span>
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2">
-                              <Link href={`/learning-path/${subject.slug}/${topic.slug}`}>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link href={branchHref(`/learning-path/${subject.slug}/${topic.slug}`)}>
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  leftIcon={<FileText className="w-3.5 h-3.5 text-[#8B16F7]" />}
+                                  leftIcon={<FileText className="w-3.5 h-3.5 text-[#7C3AED]" />}
                                 >
                                   Read Notes
                                 </Button>
                               </Link>
-                              <Link href={`/practice?subject=${subject.slug}&topic=${topic.slug}`}>
-                                <Button variant="secondary" size="sm" rightIcon={<ArrowRight className="w-3 h-3" />}>
+                              <Link href={branchHref("/pyq", { subject: subject.slug, topic: topic.slug })}>
+                                <Button variant="secondary" size="sm" leftIcon={<History className="w-3 h-3" />}>
+                                  PYQs
+                                </Button>
+                              </Link>
+                              <Link href={branchHref("/practice", { subject: subject.slug, topic: topic.slug })}>
+                                <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3 h-3" />}>
                                   Practice
                                 </Button>
                               </Link>

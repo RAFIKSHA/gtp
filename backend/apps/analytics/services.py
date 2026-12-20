@@ -2,23 +2,33 @@ from django.db.models import Avg, Max, Count, Sum
 from apps.questions.models import StudentAttempt
 from apps.mock_tests.models import MockTestAttempt
 from apps.academics.models import Subject, Topic, TopicProgress
+from apps.academics.views import filter_subjects_by_branch
 
 
 class AnalyticsEngine:
     """
     Central aggregation and recommendation service.
-    Processes verified student submissions from Supabase to provide real performance insights.
-    Zero fabricated or randomly generated metrics.
+    Processes verified student submissions from Supabase to provide branch-scoped performance insights.
     """
 
-    def __init__(self, student_profile):
+    def __init__(self, student_profile, branch_param: str | None = None, paper_param: str | None = None):
         self.student = student_profile
+        self.branch_param = branch_param
+        self.paper_param = paper_param
+        self.scoped_subjects = filter_subjects_by_branch(
+            Subject.objects.filter(is_active=True, is_published=True).prefetch_related("topics"),
+            branch_param,
+            paper_param,
+        )
 
     def get_overview_metrics(self) -> dict:
         """
         Computes high-level student metrics across practice and examination modules.
         """
-        attempts = StudentAttempt.objects.filter(student=self.student)
+        attempts = StudentAttempt.objects.filter(
+            student=self.student,
+            question__topic__subject__in=self.scoped_subjects,
+        )
         total_questions_attempted = attempts.count()
         correct_count = attempts.filter(is_correct=True).count()
         incorrect_count = attempts.filter(is_correct=False).count()
@@ -39,16 +49,20 @@ class AnalyticsEngine:
         # Mock tests summary
         completed_tests = MockTestAttempt.objects.filter(
             student=self.student,
-            status__in=["submitted", "auto_submitted"]
+            status__in=["submitted", "auto_submitted"],
         )
+        if self.paper_param:
+            completed_tests = completed_tests.filter(mock_test__paper__code__iexact=self.paper_param)
         tests_completed_count = completed_tests.count()
         avg_score = completed_tests.aggregate(Avg("score_obtained"))["score_obtained__avg"]
         best_score = completed_tests.aggregate(Max("score_obtained"))["score_obtained__max"]
 
-        # Topic completion progress
-        total_topics = Topic.objects.filter(is_active=True).count()
+        # Topic completion progress (scoped to selected branch)
+        scoped_topics = Topic.objects.filter(subject__in=self.scoped_subjects, is_active=True, is_published=True)
+        total_topics = scoped_topics.count()
         completed_topics = TopicProgress.objects.filter(
             student=self.student,
+            topic__in=scoped_topics,
             is_completed=True
         ).count()
         syllabus_progress = (
@@ -75,8 +89,11 @@ class AnalyticsEngine:
         """
         Aggregates performance by subject, calculating accuracy, total attempts, and strong/weak tags.
         """
-        subjects = Subject.objects.prefetch_related("topics").all()
-        attempts = StudentAttempt.objects.filter(student=self.student).select_related("question__topic__subject")
+        subjects = self.scoped_subjects
+        attempts = StudentAttempt.objects.filter(
+            student=self.student,
+            question__topic__subject__in=subjects,
+        ).select_related("question__topic__subject")
 
         # Map attempts by subject ID
         subject_attempts_map = {}
@@ -127,8 +144,15 @@ class AnalyticsEngine:
         Evaluates topics by student accuracy, attempt density, and syllabus completion.
         Never tags a topic as weak on a single mistake.
         """
-        topics = Topic.objects.select_related("subject").all()
-        attempts = StudentAttempt.objects.filter(student=self.student).select_related("question__topic")
+        topics = Topic.objects.filter(
+            subject__in=self.scoped_subjects,
+            is_active=True,
+            is_published=True,
+        ).select_related("subject")
+        attempts = StudentAttempt.objects.filter(
+            student=self.student,
+            question__topic__in=topics,
+        ).select_related("question__topic")
         progress_map = {
             p.topic_id: p.is_completed
             for p in TopicProgress.objects.filter(student=self.student)
@@ -223,8 +247,11 @@ class AnalyticsEngine:
         """
         attempts = MockTestAttempt.objects.filter(
             student=self.student,
-            status__in=["submitted", "auto_submitted"]
-        ).select_related("mock_test").order_by("-completed_at")[:10]
+            status__in=["submitted", "auto_submitted"],
+        )
+        if self.paper_param:
+            attempts = attempts.filter(mock_test__paper__code__iexact=self.paper_param)
+        attempts = attempts.select_related("mock_test").order_by("-completed_at")[:10]
 
         return [
             {

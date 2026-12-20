@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
+import { useBranch } from "@/context/BranchContext";
+import { apiClient } from "@/lib/api/client";
 import { MockTestExamQuestion, MockTestStartResponse } from "@/types/mockTest";
 
 interface ExamPageProps {
@@ -28,6 +31,7 @@ interface ExamPageProps {
 
 function ExamRoomContent({ testId }: { testId: string }) {
   const router = useRouter();
+  const { branch, branchHref } = useBranch();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,13 +62,10 @@ function ExamRoomContent({ testId }: { testId: string }) {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/proxy/v1/mock-tests/${testId}/start/`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-        });
-
-        if (!res.ok) throw new Error("Failed to start or resume exam session");
-        const data: MockTestStartResponse = await res.json();
+        const data = await apiClient<MockTestStartResponse>(
+          `/api/v1/mock-tests/${testId}/start/`,
+          { method: "POST" }
+        );
         setExamData(data);
         setTimeRemaining(data.time_remaining_seconds);
 
@@ -131,21 +132,17 @@ function ExamRoomContent({ testId }: { testId: string }) {
         time_spent_seconds: 30,
       }));
 
-      const res = await fetch(
-        `/api/proxy/v1/mock-tests/attempts/${examDataRef.current.attempt_id}/autosave/`,
+      const data = await apiClient<{ auto_submitted?: boolean }>(
+        `/api/v1/mock-tests/attempts/${examDataRef.current.attempt_id}/autosave/`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ answers: payloadAnswers }),
         }
       );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.auto_submitted) {
-          router.push(`/mock-tests/${testId}/results?attemptId=${examDataRef.current.attempt_id}`);
-        } else {
-          setLastSaved(`Saved at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
-        }
+      if (data.auto_submitted) {
+        router.push(branchHref(`/mock-tests/${testId}/results`, { attemptId: examDataRef.current.attempt_id }));
+      } else {
+        setLastSaved(`Saved at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
       }
     } catch {
       setLastSaved("Offline — changes saved locally");
@@ -166,18 +163,14 @@ function ExamRoomContent({ testId }: { testId: string }) {
         time_spent_seconds: 60,
       }));
 
-      const res = await fetch(
-        `/api/proxy/v1/mock-tests/attempts/${examDataRef.current.attempt_id}/submit/`,
+      const result = await apiClient<{ attempt_id: string }>(
+        `/api/v1/mock-tests/attempts/${examDataRef.current.attempt_id}/submit/`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ answers: payloadAnswers }),
         }
       );
-
-      if (!res.ok) throw new Error("Submission evaluation failed on server");
-      const result = await res.json();
-      router.push(`/mock-tests/${testId}/results?attemptId=${result.attempt_id}`);
+      router.push(branchHref(`/mock-tests/${testId}/results`, { attemptId: result.attempt_id }));
     } catch (err) {
       alert("Error submitting examination: " + (err instanceof Error ? err.message : "Unknown error"));
       setIsSubmitting(false);
@@ -211,7 +204,7 @@ function ExamRoomContent({ testId }: { testId: string }) {
         <ShieldAlert className="w-10 h-10 text-rose-400 mx-auto" />
         <h2 className="text-lg font-bold text-[var(--text-primary)]">Exam Session Error</h2>
         <p className="text-xs text-[var(--text-secondary)]">{error}</p>
-        <Button variant="secondary" onClick={() => router.push("/mock-tests")}>
+        <Button variant="secondary" onClick={() => router.push(branchHref("/mock-tests"))}>
           Return to Mock Tests
         </Button>
       </div>
@@ -286,6 +279,14 @@ function ExamRoomContent({ testId }: { testId: string }) {
 
   return (
     <div className="space-y-4">
+      <Breadcrumbs
+        items={[
+          { label: `GATE ${branch}`, href: branchHref("/dashboard") },
+          { label: "Mock Tests", href: branchHref("/mock-tests") },
+          { label: "Instructions", href: branchHref(`/mock-tests/${testId}/instructions`) },
+          { label: examData.test.title },
+        ]}
+      />
       {/* Top Exam Header with Server Timer */}
       <div className="sticky top-0 z-20 p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-md flex flex-wrap items-center justify-between gap-4">
         <div>

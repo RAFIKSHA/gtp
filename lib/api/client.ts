@@ -1,7 +1,7 @@
 /**
  * Universal API Client for Next.js to communicate with Django REST API.
- * In the browser, requests to /api/... are routed through /api/proxy/... so
- * HttpOnly session cookies are forwarded securely as Bearer tokens server-side.
+ * Routes browser /api/... calls through /api/proxy/... and attaches an anonymous
+ * guest identifier (X-Gate-Guest-Id) so student progress persists without login.
  */
 
 const isServer = typeof window === "undefined";
@@ -9,6 +9,25 @@ const SERVER_API_BASE =
   process.env.INTERNAL_API_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
   "http://127.0.0.1:8000";
+
+const GUEST_ID_KEY = "codexpetra-gate-guest-id";
+
+function getGuestId(): string | null {
+  if (isServer) return null;
+  try {
+    let existing = localStorage.getItem(GUEST_ID_KEY);
+    if (!existing) {
+      existing =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+          : Math.random().toString(36).slice(2, 14);
+      localStorage.setItem(GUEST_ID_KEY, existing);
+    }
+    return existing;
+  } catch {
+    return null;
+  }
+}
 
 export interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean>;
@@ -20,17 +39,18 @@ function buildTargetUrl(endpoint: string): string {
   if (isServer) {
     return `${SERVER_API_BASE}${normalized}`;
   }
-  if (normalized.startsWith("/api/")) {
-    return `/api/proxy${normalized.slice(4)}`;
+  const cleanPath = normalized.replace(/\/+$/, "");
+  if (cleanPath.startsWith("/api/")) {
+    return `/api/proxy${cleanPath.slice(4)}`;
   }
-  return `/api/proxy${normalized}`;
+  return `/api/proxy${cleanPath}`;
 }
 
 export async function apiClient<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<T> {
-  const { params, headers, skipAuthRedirect, ...restOptions } = options;
+  const { params, headers, ...restOptions } = options;
 
   let url = buildTargetUrl(endpoint);
 
@@ -51,6 +71,10 @@ export async function apiClient<T>(
     "Content-Type": "application/json",
     Accept: "application/json",
   };
+  const guestId = getGuestId();
+  if (guestId) {
+    defaultHeaders["X-Gate-Guest-Id"] = guestId;
+  }
 
   const response = await fetch(url, {
     ...restOptions,
@@ -60,14 +84,6 @@ export async function apiClient<T>(
     },
     credentials: "include",
   });
-
-  if (response.status === 401 && !isServer && !skipAuthRedirect) {
-    const currentPath = window.location.pathname;
-    if (currentPath !== "/" && !currentPath.startsWith("/link-account")) {
-      window.location.href = `/api/auth/login?next=${encodeURIComponent(currentPath)}`;
-    }
-    throw new Error("Authentication required");
-  }
 
   if (!response.ok) {
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;

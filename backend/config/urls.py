@@ -9,6 +9,7 @@ from django.urls import path
 from config.views import health_check
 from apps.academics.views import (
     gate_papers_list,
+    portal_overview,
     subject_list,
     subject_detail,
     topic_detail,
@@ -29,6 +30,7 @@ from apps.students.views import (
 )
 from apps.questions.views import (
     practice_questions_list,
+    question_filters_meta,
     submit_question_answer,
     toggle_bookmark,
     student_bookmarks_list,
@@ -36,6 +38,7 @@ from apps.questions.views import (
 from apps.mock_tests.views import (
     mock_tests_list,
     mock_test_detail,
+    mock_test_detail_by_id,
     start_mock_test,
     autosave_mock_test_answer,
     submit_mock_test,
@@ -83,6 +86,7 @@ urlpatterns = [
     path("api/v1/auth/me/", auth_me, name="auth-me"),
 
     # Academics & Syllabus Endpoints
+    path("api/v1/academics/overview/", portal_overview, name="portal-overview"),
     path("api/v1/academics/papers/", gate_papers_list, name="gate-papers-list"),
     path("api/v1/academics/subjects/", subject_list, name="subject-list"),
     path("api/v1/academics/subjects/<slug:slug>/", subject_detail, name="subject-detail"),
@@ -97,12 +101,14 @@ urlpatterns = [
 
     # Questions, Practice & Evaluation
     path("api/v1/questions/practice/", practice_questions_list, name="practice-questions-list"),
+    path("api/v1/questions/filters/", question_filters_meta, name="question-filters-meta"),
     path("api/v1/questions/<uuid:question_id>/submit/", submit_question_answer, name="submit-question-answer"),
     path("api/v1/questions/<uuid:question_id>/bookmark/", toggle_bookmark, name="toggle-bookmark"),
     path("api/v1/questions/bookmarks/", student_bookmarks_list, name="student-bookmarks-list"),
 
     # Mock Test Series & Examination Engine
     path("api/v1/mock-tests/", mock_tests_list, name="mock-tests-list"),
+    path("api/v1/mock-tests/by-id/<uuid:test_id>/", mock_test_detail_by_id, name="mock-test-detail-by-id"),
     path("api/v1/mock-tests/<slug:slug>/", mock_test_detail, name="mock-test-detail"),
     path("api/v1/mock-tests/<uuid:test_id>/start/", start_mock_test, name="start-mock-test"),
     path("api/v1/mock-tests/attempts/<uuid:attempt_id>/autosave/", autosave_mock_test_answer, name="autosave-mock-test-answer"),

@@ -23,14 +23,20 @@ SECRET_KEY = os.environ.get(
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("true", "1", "yes")
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get(
-        "DJANGO_ALLOWED_HOSTS",
-        "localhost,127.0.0.1,testserver"
-    ).split(",")
-    if host.strip()
+_raw_hosts = os.environ.get("DJANGO_ALLOWED_HOSTS") or os.environ.get("ALLOWED_HOSTS") or ""
+_default_hosts = [
+    "localhost",
+    "127.0.0.1",
+    "testserver",
+    "api-gate.codexpetra.com",
+    "gtp-mtxk.onrender.com",
+    ".onrender.com",
 ]
+ALLOWED_HOSTS = list(
+    dict.fromkeys(
+        [h.strip() for h in _raw_hosts.split(",") if h.strip()] + _default_hosts
+    )
+)
 
 # -----------------------------------------------------------------------------
 # Application definition
@@ -167,14 +173,17 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # -----------------------------------------------------------------------------
 from corsheaders.defaults import default_headers
 
-CORS_ALLOWED_ORIGINS = [
-    origin.strip()
-    for origin in os.environ.get(
-        "CORS_ALLOWED_ORIGINS",
-        "http://localhost:3000,http://127.0.0.1:3000"
-    ).split(",")
-    if origin.strip()
-]
+_raw_cors = os.environ.get("CORS_ALLOWED_ORIGINS", "")
+CORS_ALLOWED_ORIGINS = list(
+    dict.fromkeys(
+        [origin.strip() for origin in _raw_cors.split(",") if origin.strip()]
+        + [
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "https://gate.codexpetra.com",
+        ]
+    )
+)
 
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True
@@ -185,6 +194,7 @@ CORS_ALLOW_HEADERS = list(default_headers) + [
     "x-admin-role",
     "x-codexpetra-role",
     "x-codexpetra-token",
+    "x-gate-guest-id",
 ]
 
 # -----------------------------------------------------------------------------

@@ -1,16 +1,44 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useState, useEffect, Suspense } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { Sidebar } from "@/components/navigation/Sidebar";
 import { Topbar } from "@/components/navigation/Topbar";
 import { MobileDrawer } from "@/components/navigation/MobileDrawer";
+import { useAuth } from "@/context/AuthContext";
 
-export default function DashboardLayout({
+function DashboardLayoutInner({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const { user, loading, loginWithCodexPetra } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      loginWithCodexPetra(pathname || "/dashboard");
+      return;
+    }
+    if (!user.is_onboarded) {
+      router.replace("/checkin");
+    }
+  }, [user, loading, pathname, router, loginWithCodexPetra]);
+
+  if (loading || !user || !user.is_onboarded) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)] gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-[#8B16F7]" />
+        <p className="text-xs text-[var(--text-secondary)]">
+          Verifying your CodexPetra session...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-[var(--bg-primary)] text-[var(--text-primary)]">
@@ -41,5 +69,24 @@ export default function DashboardLayout({
         </main>
       </div>
     </div>
+  );
+}
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)] gap-3">
+          <Loader2 className="w-8 h-8 animate-spin text-[#8B16F7]" />
+          <p className="text-xs text-[var(--text-secondary)]">Loading...</p>
+        </div>
+      }
+    >
+      <DashboardLayoutInner>{children}</DashboardLayoutInner>
+    </Suspense>
   );
 }

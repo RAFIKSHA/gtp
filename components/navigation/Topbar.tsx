@@ -9,10 +9,10 @@ import {
   Palette,
   ChevronRight,
   BookOpen,
-  Search,
-  ExternalLink,
+  LogOut,
 } from "lucide-react";
 import { ThemeSelectorModal } from "@/components/theme/ThemeSelectorModal";
+import { useAuth } from "@/context/AuthContext";
 
 interface TopbarProps {
   onMenuClick: () => void;
@@ -34,6 +34,7 @@ const ROUTE_TITLES: Record<string, { title: string; category: string }> = {
 
 export function Topbar({ onMenuClick }: TopbarProps) {
   const pathname = usePathname();
+  const { user, logout } = useAuth();
   const [isThemeModalOpen, setIsThemeModalOpen] = useState<boolean>(false);
 
   // Match the route title
@@ -79,7 +80,11 @@ export function Topbar({ onMenuClick }: TopbarProps) {
           {/* Active Paper Pill */}
           <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#8B16F7]/10 border border-[#8B16F7]/30 text-xs font-semibold text-[#C42BEE]">
             <BookOpen className="w-3.5 h-3.5" />
-            <span>CS — Computer Science & IT</span>
+            <span>
+              {user?.primary_paper_details
+                ? `${user.primary_paper_details.code} — ${user.primary_paper_details.name}`
+                : `${user?.primary_paper || "CS"} — GATE Track`}
+            </span>
           </div>
 
           {/* Quick Theme Switcher Button */}
@@ -105,11 +110,22 @@ export function Topbar({ onMenuClick }: TopbarProps) {
           <Link
             href="/profile"
             className="flex items-center gap-2 p-1 pl-1.5 rounded-full border border-[var(--border-subtle)] hover:border-[var(--accent-purple)] transition-colors"
+            title={user?.full_name || "Profile"}
           >
-            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#8B16F7] to-[#C42BEE] flex items-center justify-center text-white font-bold text-xs">
-              S
+            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#8B16F7] to-[#C42BEE] flex items-center justify-center text-white font-bold text-xs uppercase">
+              {(user?.full_name?.[0] || user?.email?.[0] || "S")}
             </div>
           </Link>
+
+          <button
+            type="button"
+            onClick={() => logout()}
+            className="p-2 rounded-xl text-[var(--text-secondary)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+            title="Sign Out"
+            aria-label="Sign Out"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </header>
 

@@ -6,9 +6,11 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { fetchGatePapers, fetchStudentProfile, submitStudentOnboarding } from "@/lib/api/student";
+import { useAuth } from "@/context/AuthContext";
 import type { GatePaper, StudentProfile, PrepLevel } from "@/types/student";
 
 export default function ProfilePage() {
+  const { refreshSession } = useAuth();
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [isSaved, setIsSaved] = useState<boolean>(false);
@@ -103,6 +105,7 @@ export default function ProfilePage() {
       };
 
       await submitStudentOnboarding(payload);
+      await refreshSession();
       setIsSaved(true);
       setTimeout(() => setIsSaved(false), 3000);
     } catch (err) {

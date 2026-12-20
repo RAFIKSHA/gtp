@@ -1,5 +1,5 @@
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import get_object_or_404
@@ -14,7 +14,7 @@ from apps.students.views import _get_current_student_profile
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def practice_questions_list(request):
     """
     Returns filtered questions for practice or PYQ archive.
@@ -57,7 +57,7 @@ def practice_questions_list(request):
 
 
 @api_view(["POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def submit_question_answer(request, question_id):
     """
     Evaluates student answer according to official GATE marking criteria.
@@ -141,7 +141,7 @@ def submit_question_answer(request, question_id):
 
 
 @api_view(["POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def toggle_bookmark(request, question_id):
     """
     Toggles bookmark status on a question for the current student.
@@ -166,7 +166,7 @@ def toggle_bookmark(request, question_id):
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def student_bookmarks_list(request):
     """
     Returns all bookmarked questions saved by the student.

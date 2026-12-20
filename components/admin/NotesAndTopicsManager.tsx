@@ -105,7 +105,6 @@ export default function NotesAndTopicsManager({
   adminHeaders,
   onRefreshParent,
 }: NotesAndTopicsManagerProps) {
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   // Default to Discrete Mathematics when available
   const defaultSubject =
@@ -163,7 +162,7 @@ export default function NotesAndTopicsManager({
     if (!subjId) return;
     setLoadingTopics(true);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/topics/?subject_id=${subjId}`, {
+      const res = await fetch(`/api/proxy/v1/admin/topics/?subject_id=${subjId}`, {
         headers: adminHeaders,
       });
       if (res.ok) {
@@ -175,12 +174,12 @@ export default function NotesAndTopicsManager({
     } finally {
       setLoadingTopics(false);
     }
-  }, [API_BASE, adminHeaders]);
+  }, [adminHeaders]);
 
   const loadTopicQuestions = useCallback(async (topicId: number) => {
     setLoadingQuestions(true);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/questions/?topic_id=${topicId}`, {
+      const res = await fetch(`/api/proxy/v1/admin/questions/?topic_id=${topicId}`, {
         headers: adminHeaders,
       });
       if (res.ok) {
@@ -191,7 +190,7 @@ export default function NotesAndTopicsManager({
     } finally {
       setLoadingQuestions(false);
     }
-  }, [API_BASE, adminHeaders]);
+  }, [adminHeaders]);
 
   useEffect(() => {
     if (selectedSubjectId) {
@@ -258,8 +257,8 @@ export default function NotesAndTopicsManager({
 
     try {
       const url = editingTopicId
-        ? `${API_BASE}/api/v1/admin/topics/${editingTopicId}/`
-        : `${API_BASE}/api/v1/admin/topics/`;
+        ? `/api/proxy/v1/admin/topics/${editingTopicId}/`
+        : `/api/proxy/v1/admin/topics/`;
       const method = editingTopicId ? "PUT" : "POST";
 
       const res = await fetch(url, {
@@ -287,7 +286,7 @@ export default function NotesAndTopicsManager({
 
   const handleToggleTopicFlag = async (topic: AdminTopicRecord, field: "is_published" | "is_active") => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/topics/${topic.id}/`, {
+      const res = await fetch(`/api/proxy/v1/admin/topics/${topic.id}/`, {
         method: "PUT",
         headers: adminHeaders,
         body: JSON.stringify({ [field]: !topic[field] }),
@@ -327,7 +326,7 @@ export default function NotesAndTopicsManager({
     }
 
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/topics/reorder/`, {
+      const res = await fetch(`/api/proxy/v1/admin/topics/reorder/`, {
         method: "POST",
         headers: adminHeaders,
         body: JSON.stringify({ orders }),
@@ -349,11 +348,8 @@ export default function NotesAndTopicsManager({
       const formData = new FormData();
       formData.append("file", file);
 
-      const res = await fetch(`${API_BASE}/api/v1/admin/topics/upload-media/`, {
+      const res = await fetch(`/api/proxy/v1/admin/topics/upload-media/`, {
         method: "POST",
-        headers: {
-          "X-Admin-Role": "true",
-        },
         body: formData,
       });
 
@@ -449,8 +445,8 @@ export default function NotesAndTopicsManager({
 
     try {
       const url = editingQId
-        ? `${API_BASE}/api/v1/admin/questions/${editingQId}/`
-        : `${API_BASE}/api/v1/admin/questions/`;
+        ? `/api/proxy/v1/admin/questions/${editingQId}/`
+        : `/api/proxy/v1/admin/questions/`;
       const method = editingQId ? "PUT" : "POST";
       const res = await fetch(url, {
         method,
@@ -476,7 +472,7 @@ export default function NotesAndTopicsManager({
   const handleDeleteQuestion = async (qid: string) => {
     if (!confirm("Delete this question from the topic?")) return;
     try {
-      const res = await fetch(`${API_BASE}/api/v1/admin/questions/${qid}/`, {
+      const res = await fetch(`/api/proxy/v1/admin/questions/${qid}/`, {
         method: "DELETE",
         headers: adminHeaders,
       });

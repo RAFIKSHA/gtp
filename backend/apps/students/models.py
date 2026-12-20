@@ -27,6 +27,15 @@ class StudentProfile(models.Model):
         on_delete=models.CASCADE,
         related_name="student_profile"
     )
+    central_user_id = models.UUIDField(
+        unique=True,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Immutable central user UUID (sub) from CodexPetra Identity Provider"
+    )
+    identity_linked_at = models.DateTimeField(null=True, blank=True)
+    account_status = models.CharField(max_length=20, default="active")
 
     # Personal & Academic credentials
     full_name = models.CharField(max_length=150)
@@ -113,4 +122,62 @@ class StudentProfile(models.Model):
 
     def __str__(self):
         return f"{self.full_name} ({self.email or self.user.username})"
+
+
+class GateSession(models.Model):
+    """
+    Revocable GATE Portal session bound to a verified CodexPetra central identity.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name="sessions"
+    )
+    central_user_id = models.UUIDField(db_index=True)
+    central_sid = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    central_refresh_token_enc = models.TextField(blank=True, default="")
+    gate_refresh_token_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def is_active(self):
+        from django.utils import timezone
+        return self.revoked_at is None and timezone.now() < self.expires_at
+
+
+class AccountLinkChallenge(models.Model):
+    """
+    Pending ownership-verification challenge to link an unlinked legacy GATE StudentProfile
+    to a verified CodexPetra central identity without merging on unverified emails.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    central_user_id = models.UUIDField(db_index=True)
+    central_email = models.EmailField()
+    central_name = models.CharField(max_length=150, blank=True, default="")
+    central_email_verified = models.BooleanField(default=False)
+    central_role = models.CharField(max_length=20, default="student")
+    central_sid = models.CharField(max_length=64, blank=True, default="")
+    central_refresh_token_enc = models.TextField(blank=True, default="")
+    target_profile = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="link_challenges"
+    )
+    otp_hash = models.CharField(max_length=128, blank=True, default="")
+    attempts = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField()
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def is_expired(self):
+        from django.utils import timezone
+        return timezone.now() >= self.expires_at
 

@@ -22,6 +22,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { AnalyticsDashboardResponse } from "@/types/analytics";
+import { apiClient } from "@/lib/api/client";
 
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsDashboardResponse | null>(null);
@@ -31,11 +32,10 @@ export default function AnalyticsPage() {
   const fetchAnalytics = async () => {
     setLoading(true);
     setError(null);
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     try {
-      const res = await fetch(`${API_BASE}/api/v1/analytics/dashboard/`);
-      if (!res.ok) throw new Error("Failed to load analytics from server");
-      const result: AnalyticsDashboardResponse = await res.json();
+      const result = await apiClient<AnalyticsDashboardResponse>("/api/v1/analytics/dashboard/", {
+        cache: "no-store",
+      });
       setData(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error contacting analytics service");

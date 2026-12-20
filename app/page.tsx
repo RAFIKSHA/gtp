@@ -13,10 +13,12 @@ import {
   ExternalLink,
 } from "lucide-react";
 import type { HealthCheckResponse } from "@/types/api";
+import { useAuth } from "@/context/AuthContext";
 
 type ThemeOption = "obsidian" | "crisp" | "warm";
 
 export default function Home() {
+  const { user, loading: authLoading, logout } = useAuth();
   const [currentTheme, setCurrentTheme] = useState<ThemeOption>("obsidian");
   const [health, setHealth] = useState<HealthCheckResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -138,26 +140,40 @@ export default function Home() {
             Structured learning paths, official PYQs, full-length timed mock tests, and real student analytics.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <a
-              href="/checkin"
-              className="px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-[#8B16F7] to-[#C42BEE] text-white shadow-lg shadow-[#8B16F7]/25 hover:opacity-95 transition-all flex items-center gap-2"
-            >
-              <span>Student Check-in (Orientation)</span>
-              <Sparkles className="w-4 h-4" />
-            </a>
-            <a
-              href="/dashboard"
-              className="px-6 py-3 rounded-xl font-bold text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[#8B16F7] transition-all flex items-center gap-2"
-            >
-              <span>Dashboard</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
-            <a
-              href="/learning-path"
-              className="px-6 py-3 rounded-xl font-bold text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[#8B16F7] transition-all"
-            >
-              Learning Path
-            </a>
+            {!authLoading && user ? (
+              <>
+                <a
+                  href={user.is_onboarded ? "/dashboard" : "/checkin"}
+                  className="px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-[#8B16F7] to-[#C42BEE] text-white shadow-lg shadow-[#8B16F7]/25 hover:opacity-95 transition-all flex items-center gap-2"
+                >
+                  <span>{user.is_onboarded ? "Continue to Dashboard" : "Complete Onboarding"}</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => logout()}
+                  className="px-6 py-3 rounded-xl font-bold text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[#8B16F7] transition-all"
+                >
+                  Sign Out ({user.full_name})
+                </button>
+              </>
+            ) : (
+              <>
+                <a
+                  href="/api/auth/login?next=/dashboard"
+                  className="px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-[#8B16F7] to-[#C42BEE] text-white shadow-lg shadow-[#8B16F7]/25 hover:opacity-95 transition-all flex items-center gap-2"
+                >
+                  <span>Sign In with CodexPetra</span>
+                  <Sparkles className="w-4 h-4" />
+                </a>
+                <a
+                  href="/api/auth/login?next=/learning-path"
+                  className="px-6 py-3 rounded-xl font-bold text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[#8B16F7] transition-all"
+                >
+                  Learning Path
+                </a>
+              </>
+            )}
           </div>
         </div>
 

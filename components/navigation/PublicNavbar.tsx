@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, Menu, X, BookOpen, GraduationCap } from "lucide-react";
 import { GATE_BRANCHES, useBranch, type GatePaperCode } from "@/context/BranchContext";
@@ -74,12 +75,22 @@ export function PublicNavbar() {
     <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-slate-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-          <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-sm transition-transform group-hover:scale-105"
-            style={{ background: "linear-gradient(135deg, #2563EB 0%, #7C3AED 100%)" }}
-          >
-            CP
+        <a
+          href="https://codexpetra.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Visit CodexPetra Main Platform (codexpetra.com)"
+          className="flex items-center gap-2.5 shrink-0 group"
+        >
+          <div className="relative w-10 h-10 shrink-0 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm transition-transform group-hover:scale-105">
+            <Image
+              src="/images/codexpetra-logo.jpg"
+              alt="CodexPetra Logo"
+              width={40}
+              height={40}
+              className="object-contain w-10 h-10"
+              preload
+            />
           </div>
           <div className="flex flex-col leading-none">
             <span className="text-[15px] font-bold tracking-tight text-slate-900">
@@ -89,7 +100,7 @@ export function PublicNavbar() {
               Structured Exam Prep
             </span>
           </div>
-        </Link>
+        </a>
 
         {/* Desktop Navigation */}
         <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-1">

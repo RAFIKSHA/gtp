@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { GATE_BRANCHES, useBranch } from "@/context/BranchContext";
 
 export function PublicFooter() {
@@ -18,17 +19,26 @@ export function PublicFooter() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Brand & About */}
           <div className="space-y-3">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-xs"
-                style={{ background: "linear-gradient(135deg, #2563EB 0%, #7C3AED 100%)" }}
-              >
-                CP
+            <a
+              href="https://codexpetra.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Visit CodexPetra Main Platform (codexpetra.com)"
+              className="inline-flex items-center gap-2.5 group"
+            >
+              <div className="relative w-9 h-9 shrink-0 rounded-lg overflow-hidden border border-slate-200 bg-white shadow-sm transition-transform group-hover:scale-105">
+                <Image
+                  src="/images/codexpetra-logo.jpg"
+                  alt="CodexPetra Logo"
+                  width={36}
+                  height={36}
+                  className="object-contain w-9 h-9"
+                />
               </div>
               <span className="text-base font-bold text-slate-900">
                 CodexPetra <span className="text-[#7C3AED]">GATE</span>
               </span>
-            </Link>
+            </a>
             <p className="text-sm text-slate-600 leading-relaxed">
               Structured, branch-focused GATE preparation platform featuring official syllabi,
               topic-wise PYQs, practice sets, study notes, and realistic mock examinations.

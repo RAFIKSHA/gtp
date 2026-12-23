@@ -536,3 +536,57 @@ class GateSSOSecurityAndLinkingTests(TestCase):
         self.assertTrue(foo_sub.data["is_correct"])
         self.assertEqual(foo_sub.data["marks_awarded"], 2.0)
 
+    def test_gate_2022_ds_pyq_importer_and_evaluation(self):
+        from apps.questions.importers.gate_2022_ds import import_gate_2022_cse_ds_pyqs
+
+        self.client.credentials()
+        first = import_gate_2022_cse_ds_pyqs(only_if_subject_exists=False)
+        self.assertEqual(first["created"], 9)
+        self.assertEqual(first["updated"], 0)
+
+        # Re-running importer must not create duplicates
+        second = import_gate_2022_cse_ds_pyqs(only_if_subject_exists=False)
+        self.assertEqual(second["created"], 0)
+        self.assertEqual(second["updated"], 9)
+
+        pyq_res = self.client.get(
+            "/api/v1/questions/practice/?branch=CS&is_pyq=true&year=2022&subject=programming-and-data-structures",
+            HTTP_X_GATE_GUEST_ID="pyq-2022-guest",
+        )
+        self.assertEqual(pyq_res.status_code, 200)
+        self.assertEqual(len(pyq_res.data), 9)
+        for item in pyq_res.data:
+            self.assertNotIn("correct_answer", item)
+            self.assertNotIn("detailed_explanation", item)
+
+        # Test Q.44 (MCQ Bitwise), Q.51 (MSQ Recurrence), and Q.62 (NAT Two-Queue Enqueue Count = 0)
+        bit_q = Question.objects.get(external_key="gate-2022-cs-q44")
+        bit_sub = self.client.post(
+            f"/api/v1/questions/{bit_q.id}/submit/",
+            {"selected_answer": 0, "time_taken_seconds": 14},
+            format="json",
+            HTTP_X_GATE_GUEST_ID="pyq-2022-guest",
+        )
+        self.assertTrue(bit_sub.data["is_correct"])
+        self.assertEqual(bit_sub.data["marks_awarded"], 2.0)
+
+        msq_q = Question.objects.get(external_key="gate-2022-cs-q51")
+        msq_sub = self.client.post(
+            f"/api/v1/questions/{msq_q.id}/submit/",
+            {"selected_answer": [0, 1, 2], "time_taken_seconds": 25},
+            format="json",
+            HTTP_X_GATE_GUEST_ID="pyq-2022-guest",
+        )
+        self.assertTrue(msq_sub.data["is_correct"])
+        self.assertEqual(msq_sub.data["marks_awarded"], 2.0)
+
+        queue_q = Question.objects.get(external_key="gate-2022-cs-q62")
+        queue_sub = self.client.post(
+            f"/api/v1/questions/{queue_q.id}/submit/",
+            {"selected_answer": 0, "time_taken_seconds": 18},
+            format="json",
+            HTTP_X_GATE_GUEST_ID="pyq-2022-guest",
+        )
+        self.assertTrue(queue_sub.data["is_correct"])
+        self.assertEqual(queue_sub.data["marks_awarded"], 2.0)
+

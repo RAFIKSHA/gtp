@@ -373,3 +373,57 @@ class GateSSOSecurityAndLinkingTests(TestCase):
         self.assertEqual(statuses[str(nat_q.id)], "correct")
         self.assertEqual(statuses[str(msq_q.id)], "correct")
         self.assertEqual(statuses[str(mcq_q.id)], "incorrect")
+
+    def test_gate_2024_ds_pyq_importer_and_evaluation(self):
+        from apps.questions.importers.gate_2024_ds import import_gate_2024_cse_ds_pyqs
+
+        self.client.credentials()
+        first = import_gate_2024_cse_ds_pyqs(only_if_subject_exists=False)
+        self.assertEqual(first["created"], 13)
+        self.assertEqual(first["updated"], 0)
+
+        # Re-running importer must not create duplicates
+        second = import_gate_2024_cse_ds_pyqs(only_if_subject_exists=False)
+        self.assertEqual(second["created"], 0)
+        self.assertEqual(second["updated"], 13)
+
+        pyq_res = self.client.get(
+            "/api/v1/questions/practice/?branch=CS&is_pyq=true&year=2024&subject=programming-and-data-structures",
+            HTTP_X_GATE_GUEST_ID="pyq-2024-guest",
+        )
+        self.assertEqual(pyq_res.status_code, 200)
+        self.assertEqual(len(pyq_res.data), 13)
+        for item in pyq_res.data:
+            self.assertNotIn("correct_answer", item)
+            self.assertNotIn("detailed_explanation", item)
+
+        # Test CS-1 Q.41 (MCQ Build-Max-Heap), CS-2 Q.48 (MSQ Dual Stacks), and CS-2 Q.35 (NAT Array Distance)
+        heap_q = Question.objects.get(external_key="gate-2024-cs1-q41")
+        heap_sub = self.client.post(
+            f"/api/v1/questions/{heap_q.id}/submit/",
+            {"selected_answer": 3, "time_taken_seconds": 10},
+            format="json",
+            HTTP_X_GATE_GUEST_ID="pyq-2024-guest",
+        )
+        self.assertTrue(heap_sub.data["is_correct"])
+        self.assertEqual(heap_sub.data["marks_awarded"], 2.0)
+
+        stack_q = Question.objects.get(external_key="gate-2024-cs2-q48")
+        stack_sub = self.client.post(
+            f"/api/v1/questions/{stack_q.id}/submit/",
+            {"selected_answer": [1, 2, 3], "time_taken_seconds": 14},
+            format="json",
+            HTTP_X_GATE_GUEST_ID="pyq-2024-guest",
+        )
+        self.assertTrue(stack_sub.data["is_correct"])
+        self.assertEqual(stack_sub.data["marks_awarded"], 2.0)
+
+        dist_q = Question.objects.get(external_key="gate-2024-cs2-q35")
+        dist_sub = self.client.post(
+            f"/api/v1/questions/{dist_q.id}/submit/",
+            {"selected_answer": 3, "time_taken_seconds": 7},
+            format="json",
+            HTTP_X_GATE_GUEST_ID="pyq-2024-guest",
+        )
+        self.assertTrue(dist_sub.data["is_correct"])
+        self.assertEqual(dist_sub.data["marks_awarded"], 1.0)

@@ -299,3 +299,77 @@ class GateSSOSecurityAndLinkingTests(TestCase):
         # Existing GATE access token is now rejected
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
         self.assertEqual(self.client.get("/api/v1/auth/me/").status_code, 401)
+
+    def test_gate_2025_ds_pyq_importer_and_evaluation(self):
+        from apps.questions.importers.gate_2025_ds import import_gate_2025_cse_ds_pyqs
+
+        self.client.credentials()
+        first = import_gate_2025_cse_ds_pyqs(only_if_subject_exists=False)
+        self.assertEqual(first["created"], 15)
+        self.assertEqual(first["updated"], 0)
+
+        # Re-running importer must not create duplicates
+        second = import_gate_2025_cse_ds_pyqs(only_if_subject_exists=False)
+        self.assertEqual(second["created"], 0)
+        self.assertEqual(second["updated"], 15)
+        self.assertEqual(
+            Question.objects.filter(
+                is_pyq=True,
+                pyq_year=2025,
+                topic__subject__slug="programming-and-data-structures",
+            ).count(),
+            15,
+        )
+
+        # List API hides answers & explanations while exposing attempt_status & metadata
+        pyq_res = self.client.get(
+            "/api/v1/questions/practice/?branch=CS&is_pyq=true&year=2025&subject=programming-and-data-structures",
+            HTTP_X_GATE_GUEST_ID="pyq-test-guest",
+        )
+        self.assertEqual(pyq_res.status_code, 200)
+        self.assertEqual(len(pyq_res.data), 15)
+        for item in pyq_res.data:
+            self.assertNotIn("correct_answer", item)
+            self.assertNotIn("detailed_explanation", item)
+            self.assertEqual(item["attempt_status"], "unattempted")
+
+        # Verify NAT, MSQ, and MCQ evaluation & attempt_status persistence
+        nat_q = Question.objects.get(external_key="gate-2025-cs1-q65")
+        nat_sub = self.client.post(
+            f"/api/v1/questions/{nat_q.id}/submit/",
+            {"selected_answer": 10, "time_taken_seconds": 12},
+            format="json",
+            HTTP_X_GATE_GUEST_ID="pyq-test-guest",
+        )
+        self.assertEqual(nat_sub.status_code, 200)
+        self.assertTrue(nat_sub.data["is_correct"])
+        self.assertEqual(nat_sub.data["marks_awarded"], 2.0)
+
+        msq_q = Question.objects.get(external_key="gate-2025-cs1-q26")
+        msq_sub = self.client.post(
+            f"/api/v1/questions/{msq_q.id}/submit/",
+            {"selected_answer": [0, 1], "time_taken_seconds": 8},
+            format="json",
+            HTTP_X_GATE_GUEST_ID="pyq-test-guest",
+        )
+        self.assertTrue(msq_sub.data["is_correct"])
+        self.assertEqual(msq_sub.data["marks_awarded"], 1.0)
+
+        mcq_q = Question.objects.get(external_key="gate-2025-cs2-q19")
+        mcq_wrong = self.client.post(
+            f"/api/v1/questions/{mcq_q.id}/submit/",
+            {"selected_answer": 0, "time_taken_seconds": 6},
+            format="json",
+            HTTP_X_GATE_GUEST_ID="pyq-test-guest",
+        )
+        self.assertFalse(mcq_wrong.data["is_correct"])
+        self.assertEqual(mcq_wrong.data["marks_awarded"], -0.33)
+
+        after_res = self.client.get(
+            "/api/v1/questions/practice/?branch=CS&is_pyq=true&year=2025&subject=programming-and-data-structures",
+            HTTP_X_GATE_GUEST_ID="pyq-test-guest",
+        )
+        statuses = {item["id"]: item["attempt_status"] for item in after_res.data}
+        self.assertEqual(statuses[str(nat_q.id)], "correct")
+        self.assertEqual(statuses[str(msq_q.id)], "correct")
+        self.assertEqual(statuses[str(mcq_q.id)], "incorrect")

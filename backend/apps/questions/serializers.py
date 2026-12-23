@@ -12,6 +12,7 @@ class QuestionListSerializer(serializers.ModelSerializer):
     topic_name = serializers.CharField(source="topic.name", read_only=True)
     topic_slug = serializers.CharField(source="topic.slug", read_only=True)
     is_bookmarked = serializers.SerializerMethodField()
+    attempt_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Question
@@ -21,6 +22,10 @@ class QuestionListSerializer(serializers.ModelSerializer):
             "subject_slug",
             "topic_name",
             "topic_slug",
+            "subtopic",
+            "exam_name",
+            "paper_set",
+            "question_number",
             "question_type",
             "statement",
             "options",
@@ -29,7 +34,9 @@ class QuestionListSerializer(serializers.ModelSerializer):
             "is_pyq",
             "pyq_year",
             "difficulty",
+            "verification_status",
             "is_bookmarked",
+            "attempt_status",
             "created_at",
         ]
 
@@ -38,6 +45,15 @@ class QuestionListSerializer(serializers.ModelSerializer):
         if student_profile:
             return Bookmark.objects.filter(student=student_profile, question=obj).exists()
         return False
+
+    def get_attempt_status(self, obj):
+        student_profile = self.context.get("student_profile")
+        if not student_profile:
+            return "unattempted"
+        attempt = StudentAttempt.objects.filter(student=student_profile, question=obj).first()
+        if not attempt:
+            return "unattempted"
+        return "correct" if attempt.is_correct else "incorrect"
 
 
 class QuestionDetailSerializer(serializers.ModelSerializer):
@@ -53,6 +69,10 @@ class QuestionDetailSerializer(serializers.ModelSerializer):
             "id",
             "subject_name",
             "topic_name",
+            "subtopic",
+            "exam_name",
+            "paper_set",
+            "question_number",
             "question_type",
             "statement",
             "options",
@@ -63,6 +83,8 @@ class QuestionDetailSerializer(serializers.ModelSerializer):
             "is_pyq",
             "pyq_year",
             "difficulty",
+            "source_reference",
+            "verification_status",
         ]
 
 

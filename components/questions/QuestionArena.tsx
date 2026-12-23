@@ -201,6 +201,13 @@ export function QuestionArena({ mode }: QuestionArenaProps) {
     try {
       const result = await submitQuestionAnswer(currentQuestion.id, selectedAnswer, timeTaken);
       setEvaluation(result);
+      setQuestions((prev) =>
+        prev.map((q) =>
+          q.id === currentQuestion.id
+            ? { ...q, attempt_status: result.is_correct ? "correct" : "incorrect" }
+            : q
+        )
+      );
     } catch (err) {
       console.error("Failed to evaluate answer:", err);
     } finally {
@@ -418,27 +425,44 @@ export function QuestionArena({ mode }: QuestionArenaProps) {
       {/* Quick Question Navigator Strip */}
       {!loading && questions.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-slate-200 bg-white">
-          <span className="text-xs font-semibold text-slate-600">
-            Showing question <strong className="text-slate-900">{currentIndex + 1}</strong> of{" "}
-            <strong className="text-slate-900">{questions.length}</strong>
-          </span>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+            <span>
+              Question <strong className="text-slate-900">{currentIndex + 1}</strong> of{" "}
+              <strong className="text-slate-900">{questions.length}</strong>
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="text-emerald-700">
+              Attempted:{" "}
+              {questions.filter((q) => q.attempt_status && q.attempt_status !== "unattempted").length}
+            </span>
+            <span className="text-slate-500">
+              Unattempted:{" "}
+              {questions.filter((q) => !q.attempt_status || q.attempt_status === "unattempted").length}
+            </span>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {questions.slice(0, 15).map((q, idx) => (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => goToIndex(idx)}
-                className={`w-7 h-7 rounded-lg text-xs font-bold transition-colors border ${
-                  idx === currentIndex
-                    ? "bg-[#2563EB] text-white border-[#2563EB]"
-                    : "bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300"
-                }`}
-              >
-                {idx + 1}
-              </button>
-            ))}
-            {questions.length > 15 && (
-              <span className="text-xs text-slate-400 px-1">+{questions.length - 15} more</span>
+            {questions.slice(0, 30).map((q, idx) => {
+              const statusClass =
+                idx === currentIndex
+                  ? "bg-[#2563EB] text-white border-[#2563EB]"
+                  : q.attempt_status === "correct"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:border-emerald-500"
+                  : q.attempt_status === "incorrect"
+                  ? "bg-rose-50 text-rose-700 border-rose-300 hover:border-rose-500"
+                  : "bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300";
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => goToIndex(idx)}
+                  className={`w-7 h-7 rounded-lg text-xs font-bold transition-colors border ${statusClass}`}
+                >
+                  {idx + 1}
+                </button>
+              );
+            })}
+            {questions.length > 30 && (
+              <span className="text-xs text-slate-400 px-1">+{questions.length - 30} more</span>
             )}
           </div>
         </div>
@@ -482,6 +506,21 @@ export function QuestionArena({ mode }: QuestionArenaProps) {
               {currentQuestion.is_pyq && currentQuestion.pyq_year && (
                 <Badge variant="warning" size="sm">
                   GATE {currentQuestion.pyq_year}
+                  {currentQuestion.paper_set ? ` • ${currentQuestion.paper_set}` : ""}
+                  {currentQuestion.question_number ? ` • Q.${currentQuestion.question_number}` : ""}
+                </Badge>
+              )}
+              {currentQuestion.subtopic && (
+                <Badge variant="outline" size="sm">
+                  {currentQuestion.subtopic}
+                </Badge>
+              )}
+              {currentQuestion.attempt_status && currentQuestion.attempt_status !== "unattempted" && (
+                <Badge
+                  variant={currentQuestion.attempt_status === "correct" ? "success" : "destructive"}
+                  size="sm"
+                >
+                  {currentQuestion.attempt_status === "correct" ? "Attempted • Correct" : "Attempted • Incorrect"}
                 </Badge>
               )}
             </div>
@@ -697,6 +736,12 @@ export function QuestionArena({ mode }: QuestionArenaProps) {
                   Step-by-Step Explanation:
                 </span>
                 {evaluation.detailed_explanation || "Verified solution provided for this GATE question."}
+                {(evaluation.source_reference || evaluation.verification_status) && (
+                  <p className="pt-3 mt-3 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+                    Source: {evaluation.source_reference || "Official GATE PYQ Archive"}{" "}
+                    {evaluation.verification_status ? `(${evaluation.verification_status})` : ""}
+                  </p>
+                )}
               </div>
             </div>
           )}

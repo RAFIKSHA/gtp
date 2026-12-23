@@ -66,6 +66,25 @@ class Question(models.Model):
         choices=DIFFICULTY_CHOICES,
         default="Medium"
     )
+    external_key = models.CharField(
+        max_length=120,
+        unique=True,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Stable unique identifier for idempotent PYQ imports (e.g. gate-2025-cs1-q26)"
+    )
+    exam_name = models.CharField(max_length=60, blank=True, default="GATE")
+    paper_set = models.CharField(max_length=40, blank=True, default="")
+    question_number = models.PositiveIntegerField(null=True, blank=True)
+    subtopic = models.CharField(max_length=150, blank=True, default="")
+    source_reference = models.CharField(max_length=255, blank=True, default="")
+    verification_status = models.CharField(
+        max_length=32,
+        blank=True,
+        default="verified",
+        help_text="verified, independently_verified, or unverified"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

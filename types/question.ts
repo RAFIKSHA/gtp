@@ -11,6 +11,10 @@ export interface QuestionListItem {
   subject_slug: string;
   topic_name: string;
   topic_slug: string;
+  subtopic?: string;
+  exam_name?: string;
+  paper_set?: string;
+  question_number?: number | null;
   question_type: QuestionType;
   statement: string;
   options: string[] | null;
@@ -19,7 +23,9 @@ export interface QuestionListItem {
   is_pyq: boolean;
   pyq_year: number | null;
   difficulty: Difficulty;
+  verification_status?: string;
   is_bookmarked: boolean;
+  attempt_status?: "unattempted" | "correct" | "incorrect";
   created_at: string;
 }
 
@@ -29,6 +35,11 @@ export interface EvaluationResult {
   marks_awarded: number;
   correct_answer: any;
   detailed_explanation: string;
+  source_reference?: string;
+  verification_status?: string;
+  subtopic?: string;
+  paper_set?: string;
+  question_number?: number | null;
   message: string;
   attempt_id: string;
 }

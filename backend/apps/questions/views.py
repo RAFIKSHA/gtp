@@ -201,6 +201,11 @@ def submit_question_answer(request, question_id):
         "marks_awarded": marks_awarded,
         "correct_answer": question.correct_answer,
         "detailed_explanation": question.detailed_explanation,
+        "source_reference": question.source_reference,
+        "verification_status": question.verification_status,
+        "subtopic": question.subtopic,
+        "paper_set": question.paper_set,
+        "question_number": question.question_number,
         "message": "Excellent work!" if is_correct else "Concept review recommended.",
         "attempt_id": str(attempt.id),
     })

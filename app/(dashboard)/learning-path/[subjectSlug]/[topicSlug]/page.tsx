@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import NotesRenderer from "@/components/learning/NotesRenderer";
 import { fetchTopicDetail, toggleTopicCompletion } from "@/lib/api/questions";
 import { useBranch } from "@/context/BranchContext";
@@ -206,6 +207,7 @@ function TopicNotesContent({
               Back to {topic.subject.name}
             </Button>
           </Link>
+          <FullscreenButton showLabel />
         </div>
       </header>
 

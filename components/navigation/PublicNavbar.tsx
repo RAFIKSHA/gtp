@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, Menu, X, BookOpen, GraduationCap } from "lucide-react";
+import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { GATE_BRANCHES, useBranch, type GatePaperCode } from "@/context/BranchContext";
 
 export function PublicNavbar() {
@@ -203,8 +204,8 @@ export function PublicNavbar() {
           })}
         </nav>
 
-        {/* Right Context Pill + Mobile Menu Button (No Login / Signup) */}
-        <div className="flex items-center gap-2.5">
+        {/* Right Context Pill + Fullscreen Toggle + Mobile Menu Button (No Login / Signup) */}
+        <div className="flex items-center gap-2">
           <Link
             href={`/dashboard?branch=${branch}`}
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-blue-200 bg-blue-50/80 text-[#2563EB] hover:bg-blue-100 transition-colors"
@@ -213,6 +214,8 @@ export function PublicNavbar() {
             <GraduationCap className="w-3.5 h-3.5 text-[#7C3AED]" />
             <span>GATE {branch} Hub</span>
           </Link>
+
+          <FullscreenButton />
 
           <button
             type="button"

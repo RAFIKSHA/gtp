@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { FullscreenButton, useFullscreen } from "@/components/ui/FullscreenButton";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { useBranch } from "@/context/BranchContext";
 import { apiClient } from "@/lib/api/client";
@@ -32,6 +33,7 @@ interface ExamPageProps {
 function ExamRoomContent({ testId }: { testId: string }) {
   const router = useRouter();
   const { branch, branchHref } = useBranch();
+  const { exitFullscreen } = useFullscreen();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -170,6 +172,7 @@ function ExamRoomContent({ testId }: { testId: string }) {
           body: JSON.stringify({ answers: payloadAnswers }),
         }
       );
+      await exitFullscreen();
       router.push(branchHref(`/mock-tests/${testId}/results`, { attemptId: result.attempt_id }));
     } catch (err) {
       alert("Error submitting examination: " + (err instanceof Error ? err.message : "Unknown error"));
@@ -304,7 +307,7 @@ function ExamRoomContent({ testId }: { testId: string }) {
         </div>
 
         {/* Live Countdown Clock */}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <div
             className={`flex items-center gap-2 px-4 py-2 rounded-xl border font-mono font-bold text-sm transition-colors ${
               timeRemaining < 300
@@ -315,6 +318,8 @@ function ExamRoomContent({ testId }: { testId: string }) {
             <Clock className="w-4 h-4 text-[#C42BEE]" />
             <span>Time Remaining: {formatTimer(timeRemaining)}</span>
           </div>
+
+          <FullscreenButton showLabel />
 
           <Button
             variant="primary"

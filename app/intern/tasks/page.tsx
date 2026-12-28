@@ -69,8 +69,8 @@ function DailyTasksContent() {
 
   if (loading) {
     return (
-      <div className="py-16 flex items-center justify-center gap-2 text-sm text-slate-600">
-        <Loader2 className="w-5 h-5 animate-spin text-[#0F3D3E]" />
+      <div className="py-16 flex items-center justify-center gap-2 text-sm text-zinc-600">
+        <Loader2 className="w-5 h-5 animate-spin text-[#6D28D9]" />
         <span>Loading daily tasks...</span>
       </div>
     );
@@ -78,9 +78,14 @@ function DailyTasksContent() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-slate-200 p-6">
-        <h1 className="text-xl font-bold text-slate-900">Daily Tasks & Assignments</h1>
-        <p className="text-xs text-slate-600 mt-1">
+      <div className="bg-white rounded-2xl border border-stone-200 p-6">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+          Daily Assignments
+        </div>
+        <h1 className="font-intern-serif text-2xl font-bold text-zinc-900 mt-1">
+          Daily Tasks & Submissions
+        </h1>
+        <p className="text-xs text-zinc-600 mt-1">
           Complete assigned daily tasks in your local environment and upload screenshot proof for administrator verification.
         </p>
       </div>
@@ -184,7 +189,7 @@ function DailyTasksContent() {
                       setNotes("");
                       setFeedbackBanner(null);
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>
@@ -198,7 +203,7 @@ function DailyTasksContent() {
                 {isFormOpen && (
                   <form
                     onSubmit={(e) => handleSubmitTask(e, task.id)}
-                    className="p-4 rounded-lg border border-teal-200 bg-teal-50/40 space-y-3"
+                    className="p-4 rounded-xl border border-violet-200 bg-violet-50/40 space-y-3"
                   >
                     {feedbackBanner && (
                       <div className="p-2.5 rounded bg-red-50 border border-red-200 text-xs text-red-700">
@@ -237,7 +242,7 @@ function DailyTasksContent() {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                       >
                         {submitting ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -124,7 +124,7 @@ export function AdminTasksAndPointsTab({ onChanged }: { onChanged: () => void })
   if (loading) {
     return (
       <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-600">
-        <Loader2 className="w-4 h-4 animate-spin text-[#0F3D3E]" />
+        <Loader2 className="w-4 h-4 animate-spin text-[#6D28D9]" />
         <span>Loading tasks & leaderboard...</span>
       </div>
     );
@@ -145,7 +145,7 @@ export function AdminTasksAndPointsTab({ onChanged }: { onChanged: () => void })
           className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
         >
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <CheckSquare className="w-4 h-4 text-[#0F3D3E]" /> Assign Daily Task
+            <CheckSquare className="w-4 h-4 text-[#6D28D9]" /> Assign Daily Task
           </h3>
           <input
             type="text"
@@ -208,7 +208,7 @@ export function AdminTasksAndPointsTab({ onChanged }: { onChanged: () => void })
 
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" /> Assign Daily Task
           </button>
@@ -220,7 +220,7 @@ export function AdminTasksAndPointsTab({ onChanged }: { onChanged: () => void })
           className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
         >
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <Award className="w-4 h-4 text-[#0F3D3E]" /> Award or Deduct Intern Points
+            <Award className="w-4 h-4 text-[#6D28D9]" /> Award or Deduct Intern Points
           </h3>
           <select
             value={ptsInternId}
@@ -316,7 +316,7 @@ export function AdminTasksAndPointsTab({ onChanged }: { onChanged: () => void })
                   type="button"
                   onClick={() => setPeriod(p)}
                   className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer ${
-                    period === p ? "bg-[#0F3D3E] text-white" : "text-slate-600"
+                    period === p ? "bg-[#6D28D9] text-white" : "text-slate-600"
                   }`}
                 >
                   {p}
@@ -333,7 +333,7 @@ export function AdminTasksAndPointsTab({ onChanged }: { onChanged: () => void })
                   <span className="font-semibold text-slate-800">{row.full_name}</span>
                   <span className="text-slate-400 ml-1.5">(@{row.username})</span>
                 </div>
-                <span className="font-bold text-[#0F3D3E]">{row.points} pts</span>
+                <span className="font-bold text-[#6D28D9]">{row.points} pts</span>
               </div>
             ))}
           </div>

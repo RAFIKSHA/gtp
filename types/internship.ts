@@ -157,6 +157,7 @@ export interface InternChapterItem {
   slug: string;
   summary: string;
   order_index: number;
+  unlock_steps?: boolean;
   total_steps: number;
   completed_steps: number;
   assessment_data?: InternAssessmentData;

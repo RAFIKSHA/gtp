@@ -1,0 +1,15 @@
+.intern-theme-root {
+  font-family: var(--font-intern-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: #FAF9F7;
+  color: #18181B;
+}
+
+.intern-theme-root .font-intern-serif {
+  font-family: var(--font-intern-serif), Georgia, Cambria, "Times New Roman", serif;
+}
+
+.intern-theme-root .font-intern-mono,
+.intern-theme-root pre,
+.intern-theme-root code {
+  font-family: var(--font-intern-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}

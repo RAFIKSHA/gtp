@@ -59,22 +59,22 @@ function AdminConsoleContent() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <section className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-white rounded-2xl border border-stone-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0F3D3E]">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
             <Shield className="w-4 h-4" />
             <span>Internship Administration Console</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 mt-1">
+          <h1 className="font-intern-serif text-2xl sm:text-3xl font-bold text-zinc-900 mt-1">
             Program Control Center
           </h1>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-xs text-zinc-600 mt-1">
             Manage intern credentials, curriculum modules & steps, daily tasks, screenshot reviews, and leaderboard points.
           </p>
         </div>
 
         {loadingOverview ? (
-          <Loader2 className="w-5 h-5 animate-spin text-[#0F3D3E]" />
+          <Loader2 className="w-5 h-5 animate-spin text-[#6D28D9]" />
         ) : overview ? (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
             <div className="px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-200">
@@ -106,7 +106,7 @@ function AdminConsoleContent() {
       </section>
 
       {/* Enterprise Tab Switcher */}
-      <div className="bg-white rounded-xl border border-slate-200 p-1.5 flex flex-wrap gap-1">
+      <div className="bg-white rounded-2xl border border-stone-200 p-1.5 flex flex-wrap gap-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -115,10 +115,10 @@ function AdminConsoleContent() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 active
-                  ? "bg-[#0F3D3E] text-white shadow-sm"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "bg-[#6D28D9] text-white shadow-sm"
+                  : "text-zinc-600 hover:bg-stone-100 hover:text-zinc-900"
               }`}
             >
               <Icon className="w-4 h-4" />

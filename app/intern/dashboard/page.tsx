@@ -77,8 +77,8 @@ function StudentDashboardContent() {
 
   if (loading) {
     return (
-      <div className="py-20 flex items-center justify-center gap-2 text-sm text-slate-600">
-        <Loader2 className="w-5 h-5 animate-spin text-[#0F3D3E]" />
+      <div className="py-20 flex items-center justify-center gap-2 text-sm text-zinc-600">
+        <Loader2 className="w-5 h-5 animate-spin text-[#6D28D9]" />
         <span>Loading your internship workspace...</span>
       </div>
     );
@@ -97,34 +97,34 @@ function StudentDashboardContent() {
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <section className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <section className="bg-white rounded-2xl border border-stone-200 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#0F3D3E]">
-            <span className="px-2 py-0.5 rounded bg-teal-50 border border-teal-200">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span className="px-2.5 py-0.5 rounded-full bg-violet-50 text-[#6D28D9] border border-violet-200">
               {intern.track}
             </span>
-            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+            <span className="px-2.5 py-0.5 rounded-full bg-stone-100 text-zinc-700 border border-stone-200">
               {intern.batch}
             </span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 mt-2">
+          <h1 className="font-intern-serif text-2xl sm:text-3xl font-bold text-zinc-900 mt-2.5">
             Welcome back, {intern.full_name}
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Complete each practical module step in VS Code or Antigravity, upload screenshot proof, and unlock the next stage after administrator approval.
+          <p className="text-sm text-zinc-600 mt-1">
+            Complete each practical module step in the Practice Lab, VS Code, or Google Colab, upload screenshot proof, and unlock the next stage after administrator approval.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Link
             href="/intern/tasks"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-zinc-800 transition-colors"
           >
             <span>Daily Tasks ({metrics.total_tasks})</span>
           </Link>
           <Link
             href="/intern/practice"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold transition-colors shadow-sm"
           >
             <Terminal className="w-4 h-4" />
             <span>Open Practice Portal</span>
@@ -135,35 +135,35 @@ function StudentDashboardContent() {
 
       {/* Metrics Grid */}
       <section className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+        <div className="bg-white rounded-xl border border-stone-200 p-4">
+          <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
             <span>Total Points</span>
-            <Award className="w-4 h-4 text-[#0F3D3E]" />
+            <Award className="w-4 h-4 text-[#6D28D9]" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2">{metrics.total_points}</p>
-          <p className="text-[11px] text-slate-500 mt-1">Verified by admin</p>
+          <p className="text-2xl font-bold text-zinc-900 mt-2">{metrics.total_points}</p>
+          <p className="text-[11px] text-zinc-500 mt-1">Verified by admin</p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+        <div className="bg-white rounded-xl border border-stone-200 p-4">
+          <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
             <span>Current Rank</span>
-            <Trophy className="w-4 h-4 text-amber-600" />
+            <Trophy className="w-4 h-4 text-[#EA580C]" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2">
+          <p className="text-2xl font-bold text-zinc-900 mt-2">
             {metrics.current_rank ? `#${metrics.current_rank}` : "—"}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-zinc-500 mt-1">
             Out of {metrics.total_interns} interns
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+        <div className="bg-white rounded-xl border border-stone-200 p-4">
+          <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
             <span>Curriculum Progress</span>
-            <Layers className="w-4 h-4 text-blue-600" />
+            <Layers className="w-4 h-4 text-[#2563EB]" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2">{metrics.overall_progress}%</p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-2xl font-bold text-zinc-900 mt-2">{metrics.overall_progress}%</p>
+          <p className="text-[11px] text-zinc-500 mt-1">
             {metrics.completed_steps} / {metrics.total_steps} steps approved
           </p>
         </div>
@@ -197,47 +197,49 @@ function StudentDashboardContent() {
         {/* Left 2 Columns: My Modules + Daily Tasks */}
         <div className="lg:col-span-2 space-y-6">
           {/* My Modules */}
-          <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <section className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-stone-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#0F3D3E]" />
-                <h2 className="text-sm font-bold text-slate-900">My Modules</h2>
+                <BookOpen className="w-4 h-4 text-[#6D28D9]" />
+                <h2 className="font-intern-serif text-base font-bold text-zinc-900">
+                  My Curriculum Subjects
+                </h2>
               </div>
               <Link
                 href="/intern/practice"
-                className="text-xs font-semibold text-[#0F3D3E] hover:underline"
+                className="text-xs font-semibold text-[#6D28D9] hover:underline"
               >
                 Open Practice Portal →
               </Link>
             </div>
 
             {modules.length === 0 ? (
-              <div className="p-6 text-xs text-slate-500">
+              <div className="p-6 text-xs text-zinc-500">
                 No modules published yet. Your administrator will publish modules soon.
               </div>
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-stone-200">
                 {modules.map((mod) => (
                   <div
                     key={mod.id}
-                    className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                    className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAF9F7] transition-colors"
                   >
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-bold text-slate-900">{mod.title}</h3>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">
-                          {mod.chapters_count} chapters · {mod.estimated_hours}h
+                        <h3 className="text-sm font-bold text-zinc-900">{mod.title}</h3>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 text-zinc-600">
+                          {mod.chapters_count} modules · {mod.estimated_hours}h
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 line-clamp-2">{mod.description}</p>
+                      <p className="text-xs text-zinc-600 line-clamp-2">{mod.description}</p>
                       <div className="pt-1 flex items-center gap-3">
-                        <div className="flex-1 max-w-xs h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="flex-1 max-w-xs h-2 rounded-full bg-stone-200 overflow-hidden">
                           <div
-                            className="h-full bg-[#0F3D3E] rounded-full transition-all"
+                            className="h-full bg-[#6D28D9] rounded-full transition-all"
                             style={{ width: `${mod.progress_percentage}%` }}
                           />
                         </div>
-                        <span className="text-xs font-semibold text-slate-700">
+                        <span className="text-xs font-semibold text-zinc-700">
                           {mod.completed_steps}/{mod.total_steps} steps ({mod.progress_percentage}%)
                         </span>
                       </div>
@@ -245,7 +247,7 @@ function StudentDashboardContent() {
 
                     <Link
                       href={`/intern/practice?module=${mod.id}`}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold shrink-0 transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold shrink-0 transition-colors"
                     >
                       <span>Continue</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -257,12 +259,14 @@ function StudentDashboardContent() {
           </section>
 
           {/* Daily Tasks */}
-          <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">Assigned Daily Tasks</h2>
+          <section className="bg-white rounded-2xl border border-stone-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-stone-200 flex items-center justify-between">
+              <h2 className="font-intern-serif text-base font-bold text-zinc-900">
+                Assigned Daily Tasks
+              </h2>
               <Link
                 href="/intern/tasks"
-                className="text-xs font-semibold text-[#0F3D3E] hover:underline"
+                className="text-xs font-semibold text-[#6D28D9] hover:underline"
               >
                 Manage All Tasks →
               </Link>
@@ -299,7 +303,7 @@ function StudentDashboardContent() {
                     <div className="pt-1">
                       <Link
                         href={`/intern/tasks?task=${task.id}`}
-                        className="text-xs font-semibold text-[#0F3D3E] hover:underline"
+                        className="text-xs font-semibold text-[#6D28D9] hover:underline"
                       >
                         {task.status === "approved"
                           ? "View Approved Submission →"
@@ -316,12 +320,14 @@ function StudentDashboardContent() {
         </div>
 
         {/* Right Column: Recent Activity */}
-        <section className="bg-white rounded-xl border border-slate-200 overflow-hidden h-fit">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900">Recent Activity</h2>
+        <section className="bg-white rounded-2xl border border-stone-200 overflow-hidden h-fit">
+          <div className="px-5 py-4 border-b border-stone-200 flex items-center justify-between">
+            <h2 className="font-intern-serif text-base font-bold text-zinc-900">
+              Recent Activity
+            </h2>
             <Link
               href="/intern/leaderboard"
-              className="text-xs font-semibold text-[#0F3D3E] hover:underline"
+              className="text-xs font-semibold text-[#6D28D9] hover:underline"
             >
               Points Ledger →
             </Link>

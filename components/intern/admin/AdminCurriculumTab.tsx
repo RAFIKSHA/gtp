@@ -455,7 +455,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#0F3D3E]" />
+              <BookOpen className="w-4 h-4 text-[#6D28D9]" />
               <span>Subjects Visibility & Sequence Control</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -483,7 +483,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
             <button
               type="button"
               onClick={() => setShowCreateForms((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{showCreateForms ? "Hide Add Forms" : "Add Subject / Chapter / Step"}</span>
@@ -499,7 +499,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search subjects or modules..."
-              className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0F3D3E]"
+              className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#6D28D9]"
             />
           </div>
           <select
@@ -525,7 +525,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
               className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
             >
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#0F3D3E]" /> Create Subject / Module
+                <Plus className="w-4 h-4 text-[#6D28D9]" /> Create Subject / Module
               </h3>
               <input
                 type="text"
@@ -561,7 +561,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
               >
                 Add Subject
               </button>
@@ -572,7 +572,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
               className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
             >
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#0F3D3E]" /> Add Module / Chapter to Subject
+                <Plus className="w-4 h-4 text-[#6D28D9]" /> Add Module / Chapter to Subject
               </h3>
               <select
                 value={chModuleId}
@@ -602,7 +602,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
               >
                 Add Chapter
               </button>
@@ -614,7 +614,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
             className="bg-white rounded-xl border border-slate-200 p-5 space-y-4"
           >
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-[#0F3D3E]" /> Add Practical Topic / Step
+              <Plus className="w-4 h-4 text-[#6D28D9]" /> Add Practical Topic / Step
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -743,7 +743,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
 
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold cursor-pointer"
             >
               Save Practical Step
             </button>
@@ -764,7 +764,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
 
         {loading ? (
           <div className="p-8 text-xs text-slate-500 flex items-center justify-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin text-[#0F3D3E]" /> Loading curriculum...
+            <Loader2 className="w-4 h-4 animate-spin text-[#6D28D9]" /> Loading curriculum...
           </div>
         ) : filteredModules.length === 0 ? (
           <div className="p-6 text-xs text-slate-500">No subjects match your filter.</div>
@@ -792,7 +792,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
                           >
                             {m.title}
                           </h4>
-                          <span className="px-2 py-0.5 rounded bg-teal-50 border border-teal-200 text-[10px] font-semibold text-[#0F3D3E]">
+                          <span className="px-2 py-0.5 rounded bg-violet-50 border border-violet-200 text-[10px] font-semibold text-[#6D28D9]">
                             {m.track}
                           </span>
                         </div>
@@ -1142,7 +1142,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
               <button
                 type="submit"
                 disabled={busy}
-                className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                className="px-4 py-2 rounded-lg bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
               >
                 Save Changes
               </button>
@@ -1375,7 +1375,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
               <button
                 type="submit"
                 disabled={busy}
-                className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white font-semibold cursor-pointer disabled:opacity-60"
+                className="px-4 py-2 rounded-lg bg-[#6D28D9] text-white font-semibold cursor-pointer disabled:opacity-60"
               >
                 Save Step Changes
               </button>

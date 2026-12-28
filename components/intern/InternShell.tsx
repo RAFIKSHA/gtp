@@ -5,7 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Award,
   BookOpen,
   CheckSquare,
   LayoutDashboard,
@@ -74,9 +73,9 @@ export function InternShell({
 
   if (loading || !user) {
     return (
-      <div className="min-h-screen bg-[#F1F5F9] flex items-center justify-center p-6">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600">
-          <Loader2 className="w-5 h-5 animate-spin text-[#0F3D3E]" />
+      <div className="min-h-screen bg-[#FAF9F7] flex items-center justify-center p-6">
+        <div className="flex items-center gap-2.5 text-sm font-medium text-zinc-600">
+          <Loader2 className="w-5 h-5 animate-spin text-[#6D28D9]" />
           <span>Loading Internship Portal...</span>
         </div>
       </div>
@@ -85,7 +84,7 @@ export function InternShell({
 
   const studentLinks = [
     { label: "Dashboard", href: "/intern/dashboard", icon: LayoutDashboard },
-    { label: "Practice Portal", href: "/intern/practice", icon: BookOpen },
+    { label: "Practice", href: "/intern/practice", icon: BookOpen },
     { label: "Daily Tasks", href: "/intern/tasks", icon: CheckSquare },
     { label: "Leaderboard", href: "/intern/leaderboard", icon: Trophy },
   ];
@@ -97,80 +96,79 @@ export function InternShell({
   const navLinks = user.role === "admin" ? adminLinks : studentLinks;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F1F5F9] text-slate-900">
-      {/* Enterprise Dark Teal Top Navbar */}
-      <header className="sticky top-0 z-40 bg-[#0F3D3E] text-white border-b border-[#0B2E2F] shadow-sm">
+    <div className="min-h-screen flex flex-col bg-[#FAF9F7] text-zinc-900">
+      {/* Sleek Deep CodexPetra Ink Top Navbar */}
+      <header className="sticky top-0 z-40 bg-[#12131A] text-white border-b border-zinc-800/80">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 min-w-0">
-            <Link
-              href={user.role === "admin" ? "/intern/admin/dashboard" : "/intern/dashboard"}
-              className="flex items-center gap-2.5 shrink-0"
-            >
-              <div className="w-8 h-8 rounded-md overflow-hidden bg-white border border-white/20 flex items-center justify-center">
-                <Image
-                  src="/images/codexpetra-logo.jpg"
-                  alt="CodexPetra"
-                  width={32}
-                  height={32}
-                  className="object-contain w-8 h-8"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold tracking-tight text-white">
-                  CodexPetra
-                </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-teal-900/80 text-teal-100 border border-teal-700/60">
-                  {user.role === "admin" ? "Intern Admin" : "Intern Lab"}
-                </span>
-              </div>
-            </Link>
+          {/* Left Brand */}
+          <Link
+            href={user.role === "admin" ? "/intern/admin/dashboard" : "/intern/dashboard"}
+            className="flex items-center gap-2.5 shrink-0"
+          >
+            <div className="w-7 h-7 rounded-lg overflow-hidden bg-white flex items-center justify-center">
+              <Image
+                src="/images/codexpetra-logo.jpg"
+                alt="CodexPetra"
+                width={28}
+                height={28}
+                className="object-contain w-7 h-7"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold tracking-tight text-white">
+                CodexPetra
+              </span>
+              <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 text-[10px] font-semibold uppercase tracking-wider">
+                {user.role === "admin" ? "Intern Admin" : "Intern Lab"}
+              </span>
+            </div>
+          </Link>
 
-            <nav className="hidden md:flex items-center gap-1">
-              {navLinks.map((item) => {
-                const Icon = item.icon;
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                      active
-                        ? "bg-white/15 text-white font-semibold"
-                        : "text-teal-100/85 hover:text-white hover:bg-white/10"
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+          {/* Center Navigation Links */}
+          <nav className="hidden md:flex items-center gap-1">
+            {navLinks.map((item) => {
+              const Icon = item.icon;
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    active
+                      ? "bg-[#6D28D9] text-white shadow-sm"
+                      : "text-zinc-300 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Right Utility Pill Controls */}
+          <div className="flex items-center gap-2 shrink-0">
             {headerRightExtra}
 
             {user.role === "student" && (
-              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0B2E2F] border border-teal-700/60 text-xs font-semibold text-teal-100">
-                <Award className="w-3.5 h-3.5 text-amber-300" />
+              <div
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-xs font-bold"
+                title={`${user.full_name} (@${user.username})`}
+              >
+                <span className="w-2 h-2 rounded-full bg-[#EA580C]" />
                 <span>{user.total_points} pts</span>
               </div>
             )}
 
-            <div className="hidden sm:flex flex-col text-right leading-tight">
-              <span className="text-xs font-semibold text-white">{user.full_name}</span>
-              <span className="text-[10px] text-teal-200/80">@{user.username}</span>
-            </div>
-
             <button
               type="button"
               onClick={toggleFullscreen}
-              aria-label={isFullscreen ? "Exit Full Screen" : "Enter Full Screen"}
+              aria-label={isFullscreen ? "Exit Full Screen" : "Full screen"}
               title={isFullscreen ? "Exit Full Screen (Esc)" : "Enter Full Screen"}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 isFullscreen
-                  ? "bg-teal-600 text-white hover:bg-teal-500"
-                  : "bg-white/10 hover:bg-white/20 text-white"
+                  ? "bg-[#6D28D9] text-white hover:bg-[#5B21B6]"
+                  : "bg-white text-zinc-900 hover:bg-zinc-100"
               }`}
             >
               {isFullscreen ? (
@@ -178,26 +176,26 @@ export function InternShell({
               ) : (
                 <Maximize2 className="w-3.5 h-3.5" />
               )}
-              <span className="hidden lg:inline">
-                {isFullscreen ? "Exit Full Screen" : "Full Screen"}
+              <span className="hidden sm:inline">
+                {isFullscreen ? "Exit full" : "Full screen"}
               </span>
             </button>
 
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
               title="Sign Out"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <span className="hidden sm:inline">Sign out</span>
             </button>
           </div>
         </div>
 
         {/* Mobile Nav Strip */}
         {user.role === "student" && (
-          <div className="md:hidden border-t border-teal-800/70 px-3 py-1.5 flex items-center gap-1 overflow-x-auto">
+          <div className="md:hidden border-t border-zinc-800 px-3 py-1.5 flex items-center gap-1 overflow-x-auto">
             {navLinks.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
@@ -205,8 +203,8 @@ export function InternShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium whitespace-nowrap ${
-                    active ? "bg-white/15 text-white" : "text-teal-100/80"
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap ${
+                    active ? "bg-[#6D28D9] text-white" : "text-zinc-300"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -218,7 +216,13 @@ export function InternShell({
         )}
       </header>
 
-      <div className={fullBleed ? "flex-1 flex flex-col min-h-0" : "flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6"}>
+      <div
+        className={
+          fullBleed
+            ? "flex-1 flex flex-col min-h-0"
+            : "flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-7"
+        }
+      >
         {children(user)}
       </div>
     </div>

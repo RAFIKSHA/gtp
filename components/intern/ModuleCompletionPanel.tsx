@@ -84,20 +84,20 @@ export function ModuleCompletionPanel({
   return (
     <div className="space-y-6">
       {/* Completion Header */}
-      <div className="bg-white rounded-xl border border-purple-200 p-6 space-y-4">
+      <div className="bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#7C3AED]">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EA580C]">
             <Trophy className="w-4 h-4" />
             <span>{assessment.title || `${chapter.title} — Completion & Lab`}</span>
           </div>
           {saving && (
-            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
               <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving progress...
             </span>
           )}
         </div>
 
-        <h1 className="text-2xl font-bold text-slate-900">
+        <h1 className="font-intern-serif text-2xl sm:text-3xl font-bold text-zinc-900">
           {chapter.title} — Knowledge Check & Coding Practice
         </h1>
 

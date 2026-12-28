@@ -42,30 +42,30 @@ function LeaderboardContent() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-stone-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0F3D3E]">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
             <Trophy className="w-4 h-4" />
             <span>Performance Rankings</span>
           </div>
-          <h1 className="text-xl font-bold text-slate-900 mt-1">
+          <h1 className="font-intern-serif text-2xl font-bold text-zinc-900 mt-1">
             Internship Leaderboard
           </h1>
-          <p className="text-xs text-slate-600 mt-0.5">
+          <p className="text-xs text-zinc-600 mt-0.5">
             Rankings are calculated directly from verified administrator points transactions.
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1">
+        <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1">
           {(["overall", "weekly", "monthly"] as Period[]).map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold capitalize transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-colors cursor-pointer ${
                 period === p
-                  ? "bg-[#0F3D3E] text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[#6D28D9] text-white shadow-sm"
+                  : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
               {p}
@@ -75,8 +75,8 @@ function LeaderboardContent() {
       </div>
 
       {loading ? (
-        <div className="py-16 flex items-center justify-center gap-2 text-sm text-slate-600">
-          <Loader2 className="w-5 h-5 animate-spin text-[#0F3D3E]" />
+        <div className="py-16 flex items-center justify-center gap-2 text-sm text-zinc-600">
+          <Loader2 className="w-5 h-5 animate-spin text-[#6D28D9]" />
           <span>Calculating rankings...</span>
         </div>
       ) : (
@@ -109,24 +109,24 @@ function LeaderboardContent() {
                       return (
                         <tr
                           key={row.intern_id}
-                          className={isMe ? "bg-teal-50/70 font-semibold" : "hover:bg-slate-50"}
+                          className={isMe ? "bg-violet-50/70 font-semibold" : "hover:bg-[#FAF9F7]"}
                         >
-                          <td className="px-4 py-3 font-bold text-slate-900">
+                          <td className="px-4 py-3 font-bold text-zinc-900">
                             #{row.rank}
                           </td>
                           <td className="px-4 py-3">
-                            <div className="text-slate-900 font-semibold">
-                              {row.full_name} {isMe && <span className="text-[#0F3D3E]">(You)</span>}
+                            <div className="text-zinc-900 font-semibold">
+                              {row.full_name} {isMe && <span className="text-[#6D28D9]">(You)</span>}
                             </div>
-                            <div className="text-[11px] text-slate-500">@{row.username}</div>
+                            <div className="text-[11px] text-zinc-500">@{row.username}</div>
                           </td>
-                          <td className="px-4 py-3 text-slate-600">
+                          <td className="px-4 py-3 text-zinc-600">
                             {row.track} · {row.batch}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-700">
+                          <td className="px-4 py-3 text-right text-zinc-700">
                             {row.approved_steps}
                           </td>
-                          <td className="px-4 py-3 text-right font-bold text-[#0F3D3E]">
+                          <td className="px-4 py-3 text-right font-bold text-[#6D28D9]">
                             {row.points} pts
                           </td>
                         </tr>
@@ -139,10 +139,12 @@ function LeaderboardContent() {
           </div>
 
           {/* Personal Points History */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden h-fit">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
-              <Award className="w-4 h-4 text-[#0F3D3E]" />
-              <h2 className="text-sm font-bold text-slate-900">My Points History</h2>
+          <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden h-fit">
+            <div className="px-5 py-4 border-b border-stone-200 flex items-center gap-2">
+              <Award className="w-4 h-4 text-[#6D28D9]" />
+              <h2 className="font-intern-serif text-base font-bold text-zinc-900">
+                My Points History
+              </h2>
             </div>
 
             {transactions.length === 0 ? (

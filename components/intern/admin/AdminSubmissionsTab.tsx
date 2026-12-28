@@ -108,7 +108,7 @@ export function AdminSubmissionsTab({ onChanged }: AdminSubmissionsTabProps) {
               onClick={() => setFilterStatus(st)}
               className={`px-3 py-1 rounded-md text-xs font-semibold capitalize cursor-pointer ${
                 filterStatus === st
-                  ? "bg-[#0F3D3E] text-white"
+                  ? "bg-[#6D28D9] text-white"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -126,7 +126,7 @@ export function AdminSubmissionsTab({ onChanged }: AdminSubmissionsTabProps) {
 
       {loading ? (
         <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-600">
-          <Loader2 className="w-4 h-4 animate-spin text-[#0F3D3E]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#6D28D9]" />
           <span>Loading submissions...</span>
         </div>
       ) : (
@@ -174,7 +174,7 @@ export function AdminSubmissionsTab({ onChanged }: AdminSubmissionsTabProps) {
                             {sub.status}
                           </span>
                         </div>
-                        <p className="font-semibold text-[#0F3D3E]">
+                        <p className="font-semibold text-[#6D28D9]">
                           {sub.module_title} · Step {sub.step_order}: {sub.step_title}
                         </p>
                         <p className="text-slate-700 whitespace-pre-line bg-slate-50 border border-slate-200 rounded p-2.5">
@@ -298,7 +298,7 @@ export function AdminSubmissionsTab({ onChanged }: AdminSubmissionsTabProps) {
                             {sub.status}
                           </span>
                         </div>
-                        <p className="font-semibold text-[#0F3D3E]">{sub.task_title}</p>
+                        <p className="font-semibold text-[#6D28D9]">{sub.task_title}</p>
                         <p className="text-slate-700 whitespace-pre-line bg-slate-50 border border-slate-200 rounded p-2.5">
                           {sub.notes}
                         </p>

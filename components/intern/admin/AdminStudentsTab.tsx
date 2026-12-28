@@ -165,7 +165,7 @@ export function AdminStudentsTab({ onChanged }: AdminStudentsTabProps) {
         className="bg-white rounded-xl border border-slate-200 p-5 space-y-4"
       >
         <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-          <Plus className="w-4 h-4 text-[#0F3D3E]" />
+          <Plus className="w-4 h-4 text-[#6D28D9]" />
           <span>Provision New Intern Student Account</span>
         </div>
 
@@ -222,7 +222,7 @@ export function AdminStudentsTab({ onChanged }: AdminStudentsTabProps) {
         <button
           type="submit"
           disabled={creating}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
         >
           {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
           <span>Create Student Account</span>
@@ -239,7 +239,7 @@ export function AdminStudentsTab({ onChanged }: AdminStudentsTabProps) {
 
         {loading ? (
           <div className="p-8 flex items-center justify-center gap-2 text-xs text-slate-500">
-            <Loader2 className="w-4 h-4 animate-spin text-[#0F3D3E]" />
+            <Loader2 className="w-4 h-4 animate-spin text-[#6D28D9]" />
             <span>Loading students...</span>
           </div>
         ) : students.length === 0 ? (
@@ -281,7 +281,7 @@ export function AdminStudentsTab({ onChanged }: AdminStudentsTabProps) {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-[#0F3D3E]">{st.total_points} pts</div>
+                      <div className="font-bold text-[#6D28D9]">{st.total_points} pts</div>
                       <div className="text-[11px] text-slate-500">
                         Rank: {st.rank ? `#${st.rank}` : "—"}
                       </div>
@@ -386,7 +386,7 @@ export function AdminStudentsTab({ onChanged }: AdminStudentsTabProps) {
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
               >
                 Update Password
               </button>

@@ -200,6 +200,57 @@ class InternshipPortalWorkflowTests(TestCase):
         self.assertEqual(visible_ids[0], third_id)
         self.assertEqual(visible_ids[1], second_id)
 
+    def test_numpy_module_01_content_assessment_and_media_upload(self):
+        admin_auth = self._login("intern_admin", "CodexPetra@2026")
+        admin_headers = {"HTTP_AUTHORIZATION": f"Bearer {admin_auth['access_token']}"}
+
+        # Admin uploads a lesson screenshot
+        up_res = self.client.post(
+            "/api/v1/intern/admin/media/upload/",
+            {"file": SimpleUploadedFile("colab.png", PNG_1X1, content_type="image/png")},
+            **admin_headers,
+        )
+        self.assertEqual(up_res.status_code, 201, up_res.content)
+        self.assertIn("/api/intern/proxy/media/", up_res.json()["url"])
+
+        # Create student & verify NumPy Module 01 has 6 steps + 10 MCQs + 5 coding challenges
+        self.client.post(
+            "/api/v1/intern/admin/students/",
+            {
+                "username": "np_intern_1",
+                "email": "np1@codexpetra.com",
+                "full_name": "Karan Mehta",
+                "password": "Password123!",
+            },
+            format="json",
+            **admin_headers,
+        )
+        st_auth = self._login("np_intern_1", "Password123!")
+        st_headers = {"HTTP_AUTHORIZATION": f"Bearer {st_auth['access_token']}"}
+
+        curr = self.client.get("/api/v1/intern/student/curriculum/", **st_headers).json()["modules"]
+        numpy_mod = next(m for m in curr if m["slug"] == "subject-03-numpy")
+        mod01 = next(c for c in numpy_mod["chapters"] if c["slug"] == "module-01-introduction-to-numpy")
+        self.assertEqual(len(mod01["steps"]), 6)
+        self.assertEqual(len(mod01["assessment_data"]["mcqs"]), 10)
+        self.assertEqual(len(mod01["assessment_data"]["coding_challenges"]), 5)
+        self.assertIn("visual_diagram", mod01["steps"][0]["lesson_data"])
+
+        # Save assessment score & coding challenge pass
+        save_res = self.client.post(
+            f"/api/v1/intern/student/chapters/{mod01['id']}/assessment/",
+            {
+                "quiz_answers": {"0": 1, "1": 1, "2": 1},
+                "passed_challenges": ["np-m1-c1", "np-m1-c2"],
+            },
+            format="json",
+            **st_headers,
+        )
+        self.assertEqual(save_res.status_code, 200)
+        self.assertEqual(save_res.json()["quiz_score"], 3)
+        self.assertEqual(save_res.json()["quiz_total"], 10)
+        self.assertEqual(len(save_res.json()["passed_challenges"]), 2)
+
     def test_existing_gate_health_endpoint_intact(self):
         res = self.client.get("/api/v1/health/")
         self.assertEqual(res.status_code, 200)

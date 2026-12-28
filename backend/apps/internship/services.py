@@ -10,6 +10,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.internship.models import (
+    InternChapterAssessmentAttempt,
     InternMediaAsset,
     InternModule,
     InternPointsTransaction,
@@ -132,6 +133,16 @@ def build_student_curriculum(intern: InternProfile) -> list[dict]:
         .select_related("reviewed_by")
         .order_by("-submitted_at")
     )
+    assessments_by_chapter = {
+        str(att.chapter_id): {
+            "quiz_score": att.quiz_score,
+            "quiz_total": att.quiz_total,
+            "quiz_answers": att.quiz_answers,
+            "passed_challenges": att.passed_challenges,
+            "completed_at": att.completed_at.isoformat() if att.completed_at else None,
+        }
+        for att in InternChapterAssessmentAttempt.objects.filter(intern=intern)
+    }
 
     latest_by_step: dict = {}
     approved_step_ids: set = set()
@@ -211,6 +222,7 @@ def build_student_curriculum(intern: InternProfile) -> list[dict]:
                         "ide_instructions": st.ide_instructions,
                         "expected_output": st.expected_output,
                         "common_errors": st.common_errors,
+                        "lesson_data": st.lesson_data or {},
                         "is_unlocked": is_unlocked,
                         "is_completed": is_approved,
                         "status": step_status,
@@ -231,6 +243,8 @@ def build_student_curriculum(intern: InternProfile) -> list[dict]:
                     "order_index": ch.order_index,
                     "total_steps": len(steps_out),
                     "completed_steps": ch_approved,
+                    "assessment_data": ch.assessment_data or {},
+                    "assessment_attempt": assessments_by_chapter.get(str(ch.id)),
                     "steps": steps_out,
                 }
             )

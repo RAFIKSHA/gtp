@@ -20,6 +20,86 @@ export interface InternCodeSnippet {
   language: string;
   filename?: string;
   code: string;
+  expected_output?: string;
+  explanation?: string;
+  runnable?: boolean;
+}
+
+export interface InternScreenshotItem {
+  url: string;
+  title: string;
+  caption: string;
+  annotation?: string;
+}
+
+export interface InternPracticeActivity {
+  id: string;
+  type: "reflection" | "code" | "predict";
+  title: string;
+  prompt: string;
+  starter_code?: string;
+  expected_output?: string;
+  solution_hint?: string;
+}
+
+export interface InternLessonData {
+  simple_explanation?: string[];
+  real_world_example?: {
+    title: string;
+    scenario: string;
+    code?: string;
+    output?: string;
+  };
+  visual_diagram?: {
+    type: string;
+    title: string;
+    caption?: string;
+    elements?: Array<string | number>;
+    label?: string;
+    input_values?: number[];
+    operator?: string;
+    output_values?: number[];
+    verified_terminal?: string;
+  };
+  comparison_table?: {
+    headers: string[];
+    rows: string[][];
+  };
+  important_notes?: string[];
+  screenshots?: InternScreenshotItem[];
+  practice_activities?: InternPracticeActivity[];
+}
+
+export interface InternChapterMcq {
+  question: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+}
+
+export interface InternCodingChallenge {
+  id: string;
+  title: string;
+  prompt: string;
+  starter_code: string;
+  test_code: string;
+  hint: string;
+}
+
+export interface InternAssessmentData {
+  title?: string;
+  next_module_slug?: string;
+  next_module_title?: string;
+  mcqs?: InternChapterMcq[];
+  coding_challenges?: InternCodingChallenge[];
+}
+
+export interface InternAssessmentAttempt {
+  quiz_score: number;
+  quiz_total: number;
+  quiz_answers: Record<string, number>;
+  passed_challenges: string[];
+  completed_at: string | null;
 }
 
 export interface InternCommonError {
@@ -63,6 +143,7 @@ export interface InternStepItem {
   ide_instructions: string;
   expected_output: string;
   common_errors: InternCommonError[];
+  lesson_data?: InternLessonData;
   is_unlocked: boolean;
   is_completed: boolean;
   status: "locked" | "unlocked" | "pending" | "approved" | "rejected";
@@ -78,6 +159,8 @@ export interface InternChapterItem {
   order_index: number;
   total_steps: number;
   completed_steps: number;
+  assessment_data?: InternAssessmentData;
+  assessment_attempt?: InternAssessmentAttempt | null;
   steps: InternStepItem[];
 }
 

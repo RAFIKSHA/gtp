@@ -13,9 +13,11 @@ import {
   Plus,
   Search,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { internApiFetch } from "@/lib/intern/api";
+import type { InternLessonData, InternScreenshotItem } from "@/types/internship";
 
 interface StepAdmin {
   id: string;
@@ -31,6 +33,7 @@ interface StepAdmin {
   ide_instructions: string;
   expected_output: string;
   common_errors: Array<{ error: string; cause: string; fix: string }>;
+  lesson_data?: InternLessonData;
 }
 
 interface ChapterAdmin {
@@ -74,6 +77,20 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
   const [editTrack, setEditTrack] = useState("");
   const [editHours, setEditHours] = useState("10");
   const [editOrder, setEditOrder] = useState("1");
+
+  // Edit Step & Screenshots modal state
+  const [editingStep, setEditingStep] = useState<StepAdmin | null>(null);
+  const [stepEditTitle, setStepEditTitle] = useState("");
+  const [stepEditObjective, setStepEditObjective] = useState("");
+  const [stepEditInstructions, setStepEditInstructions] = useState("");
+  const [stepEditIde, setStepEditIde] = useState("");
+  const [stepEditExpected, setStepEditExpected] = useState("");
+  const [stepEditPoints, setStepEditPoints] = useState("10");
+  const [stepShots, setStepShots] = useState<InternScreenshotItem[]>([]);
+  const [shotTitle, setShotTitle] = useState("");
+  const [shotCaption, setShotCaption] = useState("");
+  const [shotAnnotation, setShotAnnotation] = useState("");
+  const [shotUploading, setShotUploading] = useState(false);
 
   // Create Module/Subject form
   const [modTitle, setModTitle] = useState("");
@@ -971,6 +988,23 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
                                   </button>
                                   <button
                                     type="button"
+                                    onClick={() => {
+                                      setEditingStep(st);
+                                      setStepEditTitle(st.title);
+                                      setStepEditObjective(st.learning_objective);
+                                      setStepEditInstructions(st.practical_instructions);
+                                      setStepEditIde(st.ide_instructions || "");
+                                      setStepEditExpected(st.expected_output || "");
+                                      setStepEditPoints(String(st.points_reward));
+                                      setStepShots((st.lesson_data?.screenshots || []) as InternScreenshotItem[]);
+                                    }}
+                                    title="Edit Step & Upload Screenshots"
+                                    className="p-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
                                     onClick={async () => {
                                       if (!confirm(`Delete step '${st.title}'?`)) return;
                                       await internApiFetch(`/admin/steps/${st.id}`, {
@@ -1085,6 +1119,239 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
                 className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
               >
                 Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Step & Screenshots Modal */}
+      {editingStep && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              try {
+                await internApiFetch(`/admin/steps/${editingStep.id}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    title: stepEditTitle.trim(),
+                    learning_objective: stepEditObjective.trim(),
+                    practical_instructions: stepEditInstructions.trim(),
+                    ide_instructions: stepEditIde.trim(),
+                    expected_output: stepEditExpected.trim(),
+                    points_reward: Number(stepEditPoints) || 10,
+                    lesson_data: {
+                      ...(editingStep.lesson_data || {}),
+                      screenshots: stepShots,
+                    },
+                  }),
+                });
+                setEditingStep(null);
+                setMsg("Step content and screenshots updated.");
+                await load();
+                onChanged();
+              } catch (err) {
+                setErrMsg(err instanceof Error ? err.message : "Failed to update step.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="bg-white rounded-xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-xl text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-sm font-bold text-slate-900">
+                Edit Step & Configure Screenshots
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingStep(null)}
+                className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 mb-1">Step Title</label>
+                <input
+                  type="text"
+                  required
+                  value={stepEditTitle}
+                  onChange={(e) => setStepEditTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Points</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={stepEditPoints}
+                  onChange={(e) => setStepEditPoints(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Learning Objective</label>
+              <textarea
+                rows={2}
+                required
+                value={stepEditObjective}
+                onChange={(e) => setStepEditObjective(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Practical Instructions</label>
+              <textarea
+                rows={2}
+                required
+                value={stepEditInstructions}
+                onChange={(e) => setStepEditInstructions(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">IDE / Colab Instructions</label>
+                <textarea
+                  rows={2}
+                  value={stepEditIde}
+                  onChange={(e) => setStepEditIde(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Expected Output</label>
+                <textarea
+                  rows={2}
+                  value={stepEditExpected}
+                  onChange={(e) => setStepEditExpected(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                />
+              </div>
+            </div>
+
+            {/* Admin Screenshot Uploader */}
+            <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+              <div className="font-bold text-slate-800">
+                Lesson Screenshots ({stepShots.length}) — Google Colab / Terminal Evidence
+              </div>
+              {stepShots.map((shot, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-3 p-2 rounded bg-white border border-slate-200"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img
+                      src={shot.url}
+                      alt={shot.title}
+                      className="w-12 h-12 rounded object-cover border border-slate-200 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900 truncate">{shot.title}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{shot.caption}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStepShots((p) => p.filter((_, i) => i !== idx))}
+                    className="text-red-600 hover:underline shrink-0 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  placeholder="Screenshot Title (e.g. Google Colab Cell)"
+                  value={shotTitle}
+                  onChange={(e) => setShotTitle(e.target.value)}
+                  className="px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Caption below screenshot"
+                  value={shotCaption}
+                  onChange={(e) => setShotCaption(e.target.value)}
+                  className="px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Annotation (optional)"
+                  value={shotAnnotation}
+                  onChange={(e) => setShotAnnotation(e.target.value)}
+                  className="px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">
+                {shotUploading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                <span>{shotUploading ? "Uploading..." : "Upload Screenshot Image"}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setShotUploading(true);
+                    try {
+                      const fd = new FormData();
+                      fd.append("file", file);
+                      const uploaded = await internApiFetch<{ url: string }>("/admin/media/upload", {
+                        method: "POST",
+                        body: fd,
+                      });
+                      setStepShots((p) => [
+                        ...p,
+                        {
+                          url: uploaded.url,
+                          title: shotTitle.trim() || file.name,
+                          caption: shotCaption.trim() || "Verified interface screenshot",
+                          annotation: shotAnnotation.trim() || undefined,
+                        },
+                      ]);
+                      setShotTitle("");
+                      setShotCaption("");
+                      setShotAnnotation("");
+                    } catch (err) {
+                      setErrMsg(err instanceof Error ? err.message : "Screenshot upload failed.");
+                    } finally {
+                      setShotUploading(false);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingStep(null)}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white font-semibold cursor-pointer disabled:opacity-60"
+              >
+                Save Step Changes
               </button>
             </div>
           </form>

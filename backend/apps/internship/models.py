@@ -106,6 +106,7 @@ class InternChapter(models.Model):
     summary = models.TextField(blank=True, default="")
     order_index = models.PositiveIntegerField(default=1, db_index=True)
     is_published = models.BooleanField(default=True, db_index=True)
+    assessment_data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -136,6 +137,7 @@ class InternStep(models.Model):
     ide_instructions = models.TextField(blank=True, default="")
     expected_output = models.TextField(blank=True, default="")
     common_errors = models.JSONField(default=list, blank=True)
+    lesson_data = models.JSONField(default=dict, blank=True)
     is_published = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -326,3 +328,29 @@ class InternPointsTransaction(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class InternChapterAssessmentAttempt(models.Model):
+    """Persists a student's module-completion quiz score and passed coding challenges."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    intern = models.ForeignKey(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="chapter_assessments",
+    )
+    chapter = models.ForeignKey(
+        InternChapter,
+        on_delete=models.CASCADE,
+        related_name="assessment_attempts",
+    )
+    quiz_score = models.PositiveIntegerField(default=0)
+    quiz_total = models.PositiveIntegerField(default=0)
+    quiz_answers = models.JSONField(default=dict, blank=True)
+    passed_challenges = models.JSONField(default=list, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("intern", "chapter")]
+        ordering = ["-updated_at"]

@@ -24,6 +24,7 @@ from apps.internship.auth import (
 )
 from apps.internship.models import (
     InternChapter,
+    InternChapterAssessmentAttempt,
     InternDailyTask,
     InternMediaAsset,
     InternModule,
@@ -481,6 +482,55 @@ def student_submit_daily_task(request, task_id):
     return Response(InternTaskSubmissionSerializer(submission).data, status=status.HTTP_201_CREATED)
 
 
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternStudent])
+def student_save_chapter_assessment(request, chapter_id):
+    intern: InternProfile = request.intern_profile
+    chapter = get_object_or_404(InternChapter, id=chapter_id, is_published=True)
+
+    quiz_answers = request.data.get("quiz_answers")
+    if not isinstance(quiz_answers, dict):
+        quiz_answers = {}
+    passed_challenges = request.data.get("passed_challenges")
+    if not isinstance(passed_challenges, list):
+        passed_challenges = []
+
+    mcqs = (chapter.assessment_data or {}).get("mcqs", [])
+    quiz_total = len(mcqs)
+    quiz_score = 0
+    for idx, q in enumerate(mcqs):
+        chosen = quiz_answers.get(str(idx))
+        if chosen is not None and int(chosen) == int(q.get("correct_index", -1)):
+            quiz_score += 1
+
+    attempt, _ = InternChapterAssessmentAttempt.objects.get_or_create(
+        intern=intern,
+        chapter=chapter,
+    )
+    attempt.quiz_answers = quiz_answers
+    attempt.quiz_score = quiz_score
+    attempt.quiz_total = quiz_total
+    attempt.passed_challenges = list(dict.fromkeys([str(x) for x in passed_challenges]))
+
+    challenges_total = len((chapter.assessment_data or {}).get("coding_challenges", []))
+    if (quiz_total == 0 or quiz_score >= max(1, int(quiz_total * 0.6))) and len(attempt.passed_challenges) >= challenges_total:
+        if attempt.completed_at is None:
+            attempt.completed_at = timezone.now()
+    attempt.save()
+
+    return Response(
+        {
+            "quiz_score": attempt.quiz_score,
+            "quiz_total": attempt.quiz_total,
+            "quiz_answers": attempt.quiz_answers,
+            "passed_challenges": attempt.passed_challenges,
+            "completed_at": attempt.completed_at.isoformat() if attempt.completed_at else None,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
 @api_view(["GET"])
 @authentication_classes([InternshipJWTAuthentication])
 @permission_classes([IsInternStudent])
@@ -845,6 +895,24 @@ def admin_steps_reorder(request):
     for idx, st_id in enumerate(ordered_ids, start=1):
         updated += InternStep.objects.filter(id=st_id).update(order_index=idx)
     return Response({"updated": updated}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+@parser_classes([MultiPartParser, FormParser])
+def admin_upload_learning_media(request):
+    uploaded = request.FILES.get("file")
+    if not uploaded:
+        return Response({"error": "No image file provided."}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        asset, served_url = store_intern_screenshot(uploaded, request.intern_profile)
+    except ValueError as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(
+        {"id": str(asset.id), "url": served_url, "filename": asset.filename},
+        status=status.HTTP_201_CREATED,
+    )
 
 
 @api_view(["POST"])

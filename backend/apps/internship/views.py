@@ -589,6 +589,11 @@ def admin_dashboard_overview(request):
     total_tasks = InternDailyTask.objects.filter(is_active=True).count()
     pending_step_submissions = InternStepSubmission.objects.filter(status="pending").count()
     pending_task_submissions = InternTaskSubmission.objects.filter(status="pending").count()
+    from apps.internship.models import ProjectTaskSubmission
+
+    pending_project_submissions = ProjectTaskSubmission.objects.filter(
+        status__in=["submitted", "under_review"]
+    ).count()
 
     recent_step = InternStepSubmission.objects.select_related(
         "intern", "step__chapter__module"
@@ -605,7 +610,10 @@ def admin_dashboard_overview(request):
                 "total_tasks": total_tasks,
                 "pending_step_submissions": pending_step_submissions,
                 "pending_task_submissions": pending_task_submissions,
-                "total_pending_reviews": pending_step_submissions + pending_task_submissions,
+                "pending_project_submissions": pending_project_submissions,
+                "total_pending_reviews": pending_step_submissions
+                + pending_task_submissions
+                + pending_project_submissions,
             },
             "recent_step_submissions": InternStepSubmissionSerializer(recent_step, many=True).data,
             "recent_task_submissions": InternTaskSubmissionSerializer(recent_task, many=True).data,

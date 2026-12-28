@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.internship import views
+from apps.internship import project_views, views
 
 urlpatterns = [
     # Auth
@@ -44,4 +44,25 @@ urlpatterns = [
     path("admin/submissions/step/<uuid:submission_id>/review/", views.admin_review_step_submission, name="intern-admin-review-step"),
     path("admin/submissions/task/<uuid:submission_id>/review/", views.admin_review_task_submission, name="intern-admin-review-task"),
     path("admin/points/", views.admin_points_manage, name="intern-admin-points"),
+
+    # Project-based daily task system - Admin
+    path("admin/projects/", project_views.admin_projects_list_create, name="intern-admin-projects"),
+    path("admin/projects/<uuid:project_id>/", project_views.admin_project_detail, name="intern-admin-project-detail"),
+    path("admin/projects/<uuid:project_id>/tasks/", project_views.admin_project_task_create, name="intern-admin-project-task-create"),
+    path("admin/projects/<uuid:project_id>/tasks/reorder/", project_views.admin_project_tasks_reorder, name="intern-admin-project-tasks-reorder"),
+    path("admin/projects/tasks/<uuid:task_id>/", project_views.admin_project_task_detail, name="intern-admin-project-task-detail"),
+    path("admin/projects/<uuid:project_id>/assign/", project_views.admin_project_assign_interns, name="intern-admin-project-assign"),
+    path("admin/projects/assignments/<uuid:assignment_id>/progress/", project_views.admin_project_assignment_detail, name="intern-admin-assignment-progress"),
+    path("admin/projects/assignments/<uuid:assignment_id>/unlock-next/", project_views.admin_assignment_unlock_next_day, name="intern-admin-assignment-unlock-next"),
+    path("admin/projects/assignments/<uuid:assignment_id>/tasks/<uuid:task_id>/unlock/", project_views.admin_assignment_unlock_task, name="intern-admin-assignment-unlock-task"),
+    path("admin/projects/assignments/<uuid:assignment_id>/tasks/<uuid:task_id>/reopen/", project_views.admin_assignment_reopen_task, name="intern-admin-assignment-reopen-task"),
+    path("admin/projects/submissions/", project_views.admin_project_submissions_list, name="intern-admin-project-submissions"),
+    path("admin/projects/submissions/<uuid:submission_id>/review/", project_views.admin_review_project_submission, name="intern-admin-project-submission-review"),
+
+    # Project-based daily task system - Student
+    path("student/projects/", project_views.student_projects_list, name="intern-student-projects"),
+    path("student/projects/<uuid:assignment_id>/", project_views.student_project_detail, name="intern-student-project-detail"),
+    path("student/projects/<uuid:assignment_id>/tasks/<uuid:task_id>/", project_views.student_project_task_detail, name="intern-student-project-task-detail"),
+    path("student/projects/<uuid:assignment_id>/tasks/<uuid:task_id>/checklist/", project_views.student_project_task_checklist, name="intern-student-project-task-checklist"),
+    path("student/projects/<uuid:assignment_id>/tasks/<uuid:task_id>/submit/", project_views.student_project_task_submit, name="intern-student-project-task-submit"),
 ]

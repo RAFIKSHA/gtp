@@ -305,6 +305,7 @@ class InternPointsTransaction(models.Model):
     SOURCE_CHOICES = [
         ("step_approval", "Step Approval"),
         ("task_approval", "Daily Task Approval"),
+        ("project_task_approval", "Project Daily Task Approval"),
         ("manual_adjustment", "Admin Adjustment"),
     ]
 
@@ -355,3 +356,237 @@ class InternChapterAssessmentAttempt(models.Model):
     class Meta:
         unique_together = [("intern", "chapter")]
         ordering = ["-updated_at"]
+
+
+# -----------------------------------------------------------------------------
+# PROJECT-BASED DAILY INTERNSHIP TASK MANAGEMENT
+# -----------------------------------------------------------------------------
+class InternProject(models.Model):
+    """Reusable project container with its own ordered day-wise task sequence."""
+
+    STATUS_CHOICES = [
+        ("active", "Active"),
+        ("paused", "Paused"),
+        ("archived", "Archived"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=220)
+    slug = models.SlugField(max_length=240, unique=True)
+    description = models.TextField(blank=True, default="")
+    objectives = models.TextField(blank=True, default="")
+    start_date = models.DateField(null=True, blank=True)
+    duration_days = models.PositiveIntegerField(default=15)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active", db_index=True)
+    created_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_intern_projects",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.name
+
+
+class ProjectDailyTask(models.Model):
+    """A single day's task inside a project (Day 01, Day 02, ...)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(
+        InternProject,
+        on_delete=models.CASCADE,
+        related_name="daily_tasks",
+    )
+    day_number = models.PositiveIntegerField(db_index=True)
+    title = models.CharField(max_length=255)
+    instructions = models.TextField()
+    expected_deliverables = models.TextField(blank=True, default="")
+    reference_links = models.JSONField(default=list, blank=True)
+    points_reward = models.PositiveIntegerField(default=25)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["day_number", "created_at"]
+
+    def __str__(self):
+        return f"{self.project.name} - Day {self.day_number:02d}: {self.title}"
+
+
+class ProjectTaskChecklist(models.Model):
+    """Checklist sub-items belonging to a ProjectDailyTask."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    task = models.ForeignKey(
+        ProjectDailyTask,
+        on_delete=models.CASCADE,
+        related_name="checklist_items",
+    )
+    title = models.CharField(max_length=255)
+    order_index = models.PositiveIntegerField(default=1)
+    is_required = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order_index", "created_at"]
+
+
+class ProjectAssignment(models.Model):
+    """Independent assignment of an InternProject to a specific intern."""
+
+    STATUS_CHOICES = [
+        ("active", "Active"),
+        ("paused", "Paused"),
+        ("completed", "Completed"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(
+        InternProject,
+        on_delete=models.CASCADE,
+        related_name="assignments",
+    )
+    intern = models.ForeignKey(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="project_assignments",
+    )
+    assigned_date = models.DateField(default=timezone.localdate)
+    start_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active", db_index=True)
+    assigned_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="issued_project_assignments",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("project", "intern")]
+        ordering = ["-created_at"]
+
+
+class ProjectTaskProgress(models.Model):
+    """Per-assignment, per-day unlock and workflow status record."""
+
+    STATUS_CHOICES = [
+        ("locked", "Locked"),
+        ("unlocked", "Unlocked"),
+        ("in_progress", "In Progress"),
+        ("submitted", "Submitted"),
+        ("under_review", "Under Review"),
+        ("changes_requested", "Changes Requested"),
+        ("rejected", "Rejected"),
+        ("approved", "Approved"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    assignment = models.ForeignKey(
+        ProjectAssignment,
+        on_delete=models.CASCADE,
+        related_name="task_progress",
+    )
+    task = models.ForeignKey(
+        ProjectDailyTask,
+        on_delete=models.CASCADE,
+        related_name="intern_progress",
+    )
+    is_unlocked = models.BooleanField(default=False, db_index=True)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default="locked", db_index=True)
+    completed_checklist_ids = models.JSONField(default=list, blank=True)
+    unlocked_at = models.DateTimeField(null=True, blank=True)
+    unlocked_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="unlocked_project_tasks",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("assignment", "task")]
+        ordering = ["task__day_number"]
+
+
+class ProjectTaskSubmission(models.Model):
+    """Intern work submission for an unlocked ProjectDailyTask."""
+
+    STATUS_CHOICES = [
+        ("submitted", "Submitted"),
+        ("under_review", "Under Review"),
+        ("changes_requested", "Changes Requested"),
+        ("rejected", "Rejected"),
+        ("approved", "Approved"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    assignment = models.ForeignKey(
+        ProjectAssignment,
+        on_delete=models.CASCADE,
+        related_name="submissions",
+    )
+    task = models.ForeignKey(
+        ProjectDailyTask,
+        on_delete=models.CASCADE,
+        related_name="submissions",
+    )
+    intern = models.ForeignKey(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="project_task_submissions",
+    )
+    work_summary = models.TextField()
+    reference_urls = models.JSONField(default=list, blank=True)
+    completed_checklist_ids = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default="submitted", db_index=True)
+    admin_feedback = models.TextField(blank=True, default="")
+    points_awarded = models.IntegerField(default=0)
+    reviewed_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_project_submissions",
+    )
+    submitted_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+
+
+class ProjectSubmissionAttachment(models.Model):
+    """Multiple screenshot evidence attachments for a ProjectTaskSubmission."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    submission = models.ForeignKey(
+        ProjectTaskSubmission,
+        on_delete=models.CASCADE,
+        related_name="attachments",
+    )
+    media_asset = models.ForeignKey(
+        InternMediaAsset,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="project_attachments",
+    )
+    file_url = models.CharField(max_length=500)
+    filename = models.CharField(max_length=255, blank=True, default="")
+    content_type = models.CharField(max_length=100, blank=True, default="image/png")
+    size_bytes = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]

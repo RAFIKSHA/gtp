@@ -5,18 +5,20 @@ import {
   BookOpen,
   CheckSquare,
   ClipboardCheck,
+  FolderKanban,
   Loader2,
   Shield,
   Users,
 } from "lucide-react";
 import { InternShell } from "@/components/intern/InternShell";
 import { AdminCurriculumTab } from "@/components/intern/admin/AdminCurriculumTab";
+import { AdminProjectsTab } from "@/components/intern/admin/AdminProjectsTab";
 import { AdminStudentsTab } from "@/components/intern/admin/AdminStudentsTab";
 import { AdminSubmissionsTab } from "@/components/intern/admin/AdminSubmissionsTab";
 import { AdminTasksAndPointsTab } from "@/components/intern/admin/AdminTasksAndPointsTab";
 import { internApiFetch } from "@/lib/intern/api";
 
-type AdminTab = "submissions" | "students" | "curriculum" | "tasks_points";
+type AdminTab = "submissions" | "projects" | "students" | "curriculum" | "tasks_points";
 
 interface AdminOverviewResponse {
   metrics: {
@@ -51,6 +53,7 @@ function AdminConsoleContent() {
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: "submissions", label: "Review Submissions", icon: ClipboardCheck },
+    { id: "projects", label: "Projects & Tasks", icon: FolderKanban },
     { id: "students", label: "Students & Credentials", icon: Users },
     { id: "curriculum", label: "Modules & Steps", icon: BookOpen },
     { id: "tasks_points", label: "Daily Tasks & Leaderboard", icon: CheckSquare },
@@ -144,6 +147,9 @@ function AdminConsoleContent() {
       {/* Tab Body */}
       {activeTab === "submissions" && (
         <AdminSubmissionsTab onChanged={loadOverview} />
+      )}
+      {activeTab === "projects" && (
+        <AdminProjectsTab onChanged={loadOverview} />
       )}
       {activeTab === "students" && <AdminStudentsTab onChanged={loadOverview} />}
       {activeTab === "curriculum" && (

@@ -256,3 +256,304 @@ class InternshipPortalWorkflowTests(TestCase):
         res = self.client.get("/api/v1/health/")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["status"], "healthy")
+
+
+class ProjectDailyTaskWorkflowTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def _login(self, identifier: str, password: str) -> dict:
+        res = self.client.post(
+            "/api/v1/intern/auth/login/",
+            {"identifier": identifier, "password": password},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        return res.json()
+
+    def test_15_day_project_strict_locking_multi_intern_and_multi_project(self):
+        admin_auth = self._login("intern_admin", "CodexPetra@2026")
+        admin_headers = {"HTTP_AUTHORIZATION": f"Bearer {admin_auth['access_token']}"}
+
+        # Create Intern A and Intern B
+        s1_res = self.client.post(
+            "/api/v1/intern/admin/students/",
+            {
+                "username": "proj_intern_a",
+                "email": "proja@codexpetra.com",
+                "full_name": "Intern Alpha",
+                "password": "Password123!",
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(s1_res.status_code, 201)
+        intern_a_id = s1_res.json()["id"]
+
+        s2_res = self.client.post(
+            "/api/v1/intern/admin/students/",
+            {
+                "username": "proj_intern_b",
+                "email": "projb@codexpetra.com",
+                "full_name": "Intern Beta",
+                "password": "Password123!",
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(s2_res.status_code, 201)
+        intern_b_id = s2_res.json()["id"]
+
+        # 1. Admin creates a 15-day project with initial Day 01..15 tasks
+        daily_tasks_payload = [
+            {
+                "day_number": i,
+                "title": f"Day {i:02d} Deliverable Task",
+                "instructions": f"Secret detailed instructions for Day {i:02d}.",
+                "expected_deliverables": f"Report and screenshots for Day {i:02d}.",
+                "reference_links": [{"label": "Docs", "url": f"https://example.com/day-{i}"}],
+                "points_reward": 30,
+                "checklist_items": [
+                    {"title": f"Complete step A for Day {i:02d}", "is_required": True},
+                    {"title": f"Verify output for Day {i:02d}", "is_required": False},
+                ],
+            }
+            for i in range(1, 16)
+        ]
+
+        proj_res = self.client.post(
+            "/api/v1/intern/admin/projects/",
+            {
+                "name": "GATE Portal Content Development",
+                "description": "15-day structured technical content project.",
+                "objectives": "Audit, structure, and verify portal modules.",
+                "start_date": "2026-06-01",
+                "duration_days": 15,
+                "daily_tasks": daily_tasks_payload,
+                "assigned_intern_ids": [intern_a_id, intern_b_id],
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(proj_res.status_code, 201, proj_res.content)
+        project_id = proj_res.json()["project"]["id"]
+        tasks = proj_res.json()["project"]["daily_tasks"]
+        self.assertEqual(len(tasks), 15)
+        day1_id = tasks[0]["id"]
+        day2_id = tasks[1]["id"]
+        day15_id = tasks[14]["id"]
+
+        # Intern A logs in
+        a_auth = self._login("proj_intern_a", "Password123!")
+        a_headers = {"HTTP_AUTHORIZATION": f"Bearer {a_auth['access_token']}"}
+
+        # 2 & 3. Intern A sees ONLY Day 01 unlocked, Days 02-15 locked
+        a_projects = self.client.get("/api/v1/intern/student/projects/", **a_headers).json()["projects"]
+        self.assertEqual(len(a_projects), 1)
+        a_asn_id = a_projects[0]["assignment_id"]
+        self.assertEqual(a_projects[0]["total_days"], 15)
+        self.assertEqual(a_projects[0]["locked_days"], 14)
+        self.assertEqual(a_projects[0]["current_day"]["day_number"], 1)
+
+        detail = self.client.get(f"/api/v1/intern/student/projects/{a_asn_id}/", **a_headers).json()
+        self.assertEqual(len(detail["timeline"]), 15)
+        self.assertTrue(detail["timeline"][0]["is_unlocked"])
+        self.assertTrue(all(not row["is_unlocked"] for row in detail["timeline"][1:]))
+        # Locked timeline rows must NOT contain secret instructions
+        self.assertNotIn("instructions", detail["timeline"][1])
+        self.assertEqual(detail["active_task"]["task_id"], day1_id)
+
+        # 4 & 9. Locked tasks are blocked across all endpoints (403)
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/intern/student/projects/{a_asn_id}/?task_id={day2_id}", **a_headers
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/intern/student/projects/{a_asn_id}/tasks/{day15_id}/", **a_headers
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/intern/student/projects/{a_asn_id}/tasks/{day2_id}/submit/",
+                {
+                    "work_summary": "Trying to bypass lock",
+                    "screenshots": [SimpleUploadedFile("d2.png", PNG_1X1, content_type="image/png")],
+                },
+                **a_headers,
+            ).status_code,
+            403,
+        )
+
+        # Checklist toggle on Day 01 works
+        req_checklist_id = detail["active_task"]["checklist_items"][0]["id"]
+        chk_res = self.client.patch(
+            f"/api/v1/intern/student/projects/{a_asn_id}/tasks/{day1_id}/checklist/",
+            {"completed_checklist_ids": [req_checklist_id]},
+            format="json",
+            **a_headers,
+        )
+        self.assertEqual(chk_res.status_code, 200)
+        self.assertEqual(chk_res.json()["status"], "in_progress")
+
+        # 5. Intern A uploads multiple screenshots and submits Day 01
+        sub_res = self.client.post(
+            f"/api/v1/intern/student/projects/{a_asn_id}/tasks/{day1_id}/submit/",
+            {
+                "work_summary": "Completed full content audit and documented findings.",
+                "reference_urls": '["https://github.com/codexpetra/audit-pr"]',
+                "completed_checklist_ids": f'["{req_checklist_id}"]',
+                "screenshots": [
+                    SimpleUploadedFile("proof1.png", PNG_1X1, content_type="image/png"),
+                    SimpleUploadedFile("proof2.png", PNG_1X1, content_type="image/png"),
+                ],
+            },
+            **a_headers,
+        )
+        self.assertEqual(sub_res.status_code, 201, sub_res.content)
+        sub_data = sub_res.json()["submission"]
+        self.assertEqual(len(sub_data["attachments"]), 2)
+        sub_id = sub_data["id"]
+
+        # Duplicate submission while submitted is blocked
+        dup_res = self.client.post(
+            f"/api/v1/intern/student/projects/{a_asn_id}/tasks/{day1_id}/submit/",
+            {
+                "work_summary": "Duplicate",
+                "screenshots": [SimpleUploadedFile("dup.png", PNG_1X1, content_type="image/png")],
+            },
+            **a_headers,
+        )
+        self.assertEqual(dup_res.status_code, 400)
+
+        # Cannot unlock Day 02 before approving Day 01 (unless force=True)
+        premature_unlock = self.client.post(
+            f"/api/v1/intern/admin/projects/assignments/{a_asn_id}/unlock-next/",
+            {},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(premature_unlock.status_code, 400)
+
+        # 6. Admin reviews and approves Day 01
+        app_res = self.client.post(
+            f"/api/v1/intern/admin/projects/submissions/{sub_id}/review/",
+            {"action": "approve", "admin_feedback": "Well structured audit.", "points_awarded": 40},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(app_res.status_code, 200)
+        self.assertEqual(app_res.json()["submission"]["status"], "approved")
+        self.assertFalse(app_res.json()["submission"]["next_day"]["is_unlocked"])
+
+        # 7. Verify Day 02 STILL LOCKED immediately after approval
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/intern/student/projects/{a_asn_id}/tasks/{day2_id}/", **a_headers
+            ).status_code,
+            403,
+        )
+
+        # Verify points were credited
+        me_a = self.client.get("/api/v1/intern/auth/me/", **a_headers).json()
+        self.assertEqual(me_a["total_points"], 40)
+
+        # 8. Admin explicitly unlocks Day 02
+        unlock_res = self.client.post(
+            f"/api/v1/intern/admin/projects/assignments/{a_asn_id}/unlock-next/",
+            {},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(unlock_res.status_code, 200)
+        self.assertEqual(unlock_res.json()["unlocked_task"]["day_number"], 2)
+
+        day2_get = self.client.get(
+            f"/api/v1/intern/student/projects/{a_asn_id}/tasks/{day2_id}/", **a_headers
+        )
+        self.assertEqual(day2_get.status_code, 200)
+        self.assertEqual(day2_get.json()["task"]["day_number"], 2)
+
+        # 10. Multi-intern independence: Intern B still only has Day 01 unlocked
+        b_auth = self._login("proj_intern_b", "Password123!")
+        b_headers = {"HTTP_AUTHORIZATION": f"Bearer {b_auth['access_token']}"}
+        b_projects = self.client.get("/api/v1/intern/student/projects/", **b_headers).json()["projects"]
+        b_asn_id = b_projects[0]["assignment_id"]
+        b_detail = self.client.get(f"/api/v1/intern/student/projects/{b_asn_id}/", **b_headers).json()
+        self.assertEqual(b_detail["project"]["locked_days"], 14)
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/intern/student/projects/{b_asn_id}/tasks/{day2_id}/", **b_headers
+            ).status_code,
+            403,
+        )
+
+        # 11. Multi-project independence: second project assigned to Intern A works independently
+        proj2_res = self.client.post(
+            "/api/v1/intern/admin/projects/",
+            {
+                "name": "ML Feature Pipeline",
+                "description": "Second concurrent project",
+                "duration_days": 5,
+                "daily_tasks": [
+                    {"day_number": 1, "title": "Ingest raw CSV", "instructions": "Load dataset"},
+                    {"day_number": 2, "title": "Clean missing values", "instructions": "Impute nulls"},
+                ],
+                "assigned_intern_ids": [intern_a_id],
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(proj2_res.status_code, 201)
+        a_all_projects = self.client.get("/api/v1/intern/student/projects/", **a_headers).json()["projects"]
+        self.assertEqual(len(a_all_projects), 2)
+        ml_proj = next(p for p in a_all_projects if p["project_name"] == "ML Feature Pipeline")
+        self.assertEqual(ml_proj["total_days"], 2)
+        self.assertEqual(ml_proj["completed_days"], 0)
+        self.assertEqual(ml_proj["current_day"]["day_number"], 1)
+
+        # Request changes + resubmit flow on Day 02 of Project 1
+        d2_sub = self.client.post(
+            f"/api/v1/intern/student/projects/{a_asn_id}/tasks/{day2_id}/submit/",
+            {
+                "work_summary": "Initial Day 02 draft",
+                "completed_checklist_ids": f'["{tasks[1]["checklist_items"][0]["id"]}"]',
+                "screenshots": [SimpleUploadedFile("d2a.png", PNG_1X1, content_type="image/png")],
+            },
+            **a_headers,
+        )
+        self.assertEqual(d2_sub.status_code, 201)
+        d2_sub_id = d2_sub.json()["submission"]["id"]
+
+        rc_res = self.client.post(
+            f"/api/v1/intern/admin/projects/submissions/{d2_sub_id}/review/",
+            {"action": "request_changes", "admin_feedback": "Include full syllabus mapping table."},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(rc_res.status_code, 200)
+        self.assertEqual(rc_res.json()["submission"]["status"], "changes_requested")
+
+        # Intern A can resubmit after changes requested
+        d2_resub = self.client.post(
+            f"/api/v1/intern/student/projects/{a_asn_id}/tasks/{day2_id}/submit/",
+            {
+                "work_summary": "Updated Day 02 with full syllabus mapping table.",
+                "completed_checklist_ids": f'["{tasks[1]["checklist_items"][0]["id"]}"]',
+                "screenshots": [SimpleUploadedFile("d2b.png", PNG_1X1, content_type="image/png")],
+            },
+            **a_headers,
+        )
+        self.assertEqual(d2_resub.status_code, 201)
+
+        # Check project_id still accessible cleanly for admin reorder/task edits
+        reorder_res = self.client.post(
+            f"/api/v1/intern/admin/projects/{project_id}/tasks/reorder/",
+            {"ordered_task_ids": [t["id"] for t in tasks]},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(reorder_res.status_code, 200)

@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "apps.mock_tests",
     "apps.analytics",
     "apps.administration",
+    "apps.internship",
 ]
 
 MIDDLEWARE = [

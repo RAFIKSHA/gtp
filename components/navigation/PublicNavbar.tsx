@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, Menu, X, BookOpen, GraduationCap } from "lucide-react";
+import { ChevronDown, Menu, X, BookOpen, GraduationCap, Briefcase } from "lucide-react";
 import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { GATE_BRANCHES, useBranch, type GatePaperCode } from "@/context/BranchContext";
 
@@ -215,6 +215,14 @@ export function PublicNavbar() {
             <span>GATE {branch} Hub</span>
           </Link>
 
+          <Link
+            href="/intern-login"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0F3D3E] text-white hover:bg-[#134E4A] transition-colors whitespace-nowrap shadow-sm"
+          >
+            <Briefcase className="w-3.5 h-3.5" />
+            <span>Intern Login</span>
+          </Link>
+
           <FullscreenButton />
 
           <button
@@ -286,6 +294,14 @@ export function PublicNavbar() {
               }`}
             >
               GATE {branch} Dashboard
+            </Link>
+            <Link
+              href="/intern-login"
+              onClick={() => setMobileOpen(false)}
+              className="mt-2 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold bg-[#0F3D3E] text-white hover:bg-[#134E4A]"
+            >
+              <Briefcase className="w-4 h-4" />
+              <span>Intern Login</span>
             </Link>
           </nav>
         </div>

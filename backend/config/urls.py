@@ -5,7 +5,7 @@ URL configuration for CodexPetra GATE Preparation Portal backend.
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 from config.views import health_check
 from apps.academics.views import (
     gate_papers_list,
@@ -140,4 +140,7 @@ urlpatterns = [
     path("api/v1/admin/mock-tests/<uuid:test_id>/", admin_mock_test_detail, name="admin-mock-test-detail"),
     path("api/v1/admin/mock-tests/<uuid:test_id>/assign-questions/", admin_assign_test_questions, name="admin-assign-test-questions"),
     path("api/v1/admin/students/", admin_students_list, name="admin-students-list"),
+
+    # Internship Portal (Isolated Add-on Feature)
+    path("api/v1/intern/", include("apps.internship.urls")),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -11,9 +11,12 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
+  Maximize2,
+  Minimize2,
   Shield,
   Trophy,
 } from "lucide-react";
+import { useFullscreen } from "@/components/ui/FullscreenButton";
 import { getInternSession, logoutIntern } from "@/lib/intern/api";
 import type { InternRole, InternUser } from "@/types/internship";
 
@@ -34,6 +37,7 @@ export function InternShell({
   const pathname = usePathname();
   const [user, setUser] = useState<InternUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   useEffect(() => {
     let cancelled = false;
@@ -157,6 +161,27 @@ export function InternShell({
               <span className="text-xs font-semibold text-white">{user.full_name}</span>
               <span className="text-[10px] text-teal-200/80">@{user.username}</span>
             </div>
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label={isFullscreen ? "Exit Full Screen" : "Enter Full Screen"}
+              title={isFullscreen ? "Exit Full Screen (Esc)" : "Enter Full Screen"}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                isFullscreen
+                  ? "bg-teal-600 text-white hover:bg-teal-500"
+                  : "bg-white/10 hover:bg-white/20 text-white"
+              }`}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden lg:inline">
+                {isFullscreen ? "Exit Full Screen" : "Full Screen"}
+              </span>
+            </button>
 
             <button
               type="button"

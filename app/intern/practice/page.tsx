@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { InternShell } from "@/components/intern/InternShell";
+import { FullscreenButton } from "@/components/ui/FullscreenButton";
 import { internApiFetch } from "@/lib/intern/api";
 import type {
   InternModuleCurriculum,
@@ -420,6 +421,7 @@ function PracticeWorkspace() {
               style={{ width: `${activeModule.progress_percentage}%` }}
             />
           </div>
+          <FullscreenButton showLabel />
         </div>
       </div>
 

@@ -761,6 +761,95 @@ def admin_module_detail(request, module_id):
 @api_view(["POST"])
 @authentication_classes([InternshipJWTAuthentication])
 @permission_classes([IsInternAdmin])
+@transaction.atomic
+def admin_modules_reorder(request):
+    """
+    Bulk updates subject/module sequence (order_index) and optional visibility (is_published).
+    Accepts either `ordered_ids: [uuid, ...]` or `items: [{id, order_index, is_published?}, ...]`.
+    """
+    ordered_ids = request.data.get("ordered_ids")
+    items = request.data.get("items")
+    updated = 0
+
+    if isinstance(ordered_ids, list) and ordered_ids:
+        for idx, mod_id in enumerate(ordered_ids, start=1):
+            updated += InternModule.objects.filter(id=mod_id).update(order_index=idx)
+    elif isinstance(items, list) and items:
+        for idx, item in enumerate(items, start=1):
+            mod_id = item.get("id")
+            if not mod_id:
+                continue
+            fields = {"order_index": int(item.get("order_index", idx))}
+            if "is_published" in item:
+                fields["is_published"] = bool(item["is_published"])
+            updated += InternModule.objects.filter(id=mod_id).update(**fields)
+    else:
+        return Response(
+            {"error": "Provide 'ordered_ids' or 'items' list."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    return Response({"updated": updated}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+@transaction.atomic
+def admin_modules_bulk_visibility(request):
+    """Show or hide multiple subjects/modules at once (by module_ids or track)."""
+    if "is_published" not in request.data:
+        return Response(
+            {"error": "'is_published' boolean is required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    is_published = bool(request.data["is_published"])
+    module_ids = request.data.get("module_ids")
+    track = (request.data.get("track") or "").strip()
+
+    qs = InternModule.objects.all()
+    if isinstance(module_ids, list) and module_ids:
+        qs = qs.filter(id__in=module_ids)
+    elif track:
+        qs = qs.filter(track__iexact=track)
+
+    updated = qs.update(is_published=is_published)
+    return Response({"updated": updated, "is_published": is_published}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+@transaction.atomic
+def admin_chapters_reorder(request):
+    """Bulk updates chapter sequence (order_index) within a subject/module."""
+    ordered_ids = request.data.get("ordered_ids")
+    if not isinstance(ordered_ids, list) or not ordered_ids:
+        return Response({"error": "Provide 'ordered_ids' list."}, status=status.HTTP_400_BAD_REQUEST)
+    updated = 0
+    for idx, ch_id in enumerate(ordered_ids, start=1):
+        updated += InternChapter.objects.filter(id=ch_id).update(order_index=idx)
+    return Response({"updated": updated}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+@transaction.atomic
+def admin_steps_reorder(request):
+    """Bulk updates step sequence (order_index) within a chapter."""
+    ordered_ids = request.data.get("ordered_ids")
+    if not isinstance(ordered_ids, list) or not ordered_ids:
+        return Response({"error": "Provide 'ordered_ids' list."}, status=status.HTTP_400_BAD_REQUEST)
+    updated = 0
+    for idx, st_id in enumerate(ordered_ids, start=1):
+        updated += InternStep.objects.filter(id=st_id).update(order_index=idx)
+    return Response({"updated": updated}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
 def admin_chapters_create(request):
     module = get_object_or_404(InternModule, id=request.data.get("module"))
     title = (request.data.get("title") or "").strip()

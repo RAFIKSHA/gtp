@@ -1,7 +1,20 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { BookOpen, Loader2, Plus, Trash2 } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { internApiFetch } from "@/lib/intern/api";
 
 interface StepAdmin {
@@ -10,6 +23,7 @@ interface StepAdmin {
   title: string;
   order_index: number;
   points_reward: number;
+  is_published: boolean;
   learning_objective: string;
   practical_instructions: string;
   step_by_step_guide: string[];
@@ -25,6 +39,7 @@ interface ChapterAdmin {
   title: string;
   summary: string;
   order_index: number;
+  is_published: boolean;
   steps: StepAdmin[];
 }
 
@@ -35,37 +50,56 @@ interface ModuleAdmin {
   track: string;
   order_index: number;
   estimated_hours: number;
+  is_published: boolean;
   chapters: ChapterAdmin[];
 }
 
 export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
   const [modules, setModules] = useState<ModuleAdmin[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
 
-  // Module form
+  // Filters & UI state
+  const [search, setSearch] = useState("");
+  const [trackFilter, setTrackFilter] = useState("ALL");
+  const [expandedSubjects, setExpandedSubjects] = useState<Record<string, boolean>>({});
+  const [showCreateForms, setShowCreateForms] = useState(false);
+
+  // Edit Subject modal state
+  const [editingSubject, setEditingSubject] = useState<ModuleAdmin | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editTrack, setEditTrack] = useState("");
+  const [editHours, setEditHours] = useState("10");
+  const [editOrder, setEditOrder] = useState("1");
+
+  // Create Module/Subject form
   const [modTitle, setModTitle] = useState("");
   const [modDesc, setModDesc] = useState("");
-  const [modTrack, setModTrack] = useState("Full-Stack Engineering");
-  const [modHours, setModHours] = useState("6");
+  const [modTrack, setModTrack] = useState("Data Science Internship");
+  const [modHours, setModHours] = useState("12");
 
-  // Chapter form
+  // Create Chapter form
   const [chModuleId, setChModuleId] = useState("");
   const [chTitle, setChTitle] = useState("");
   const [chSummary, setChSummary] = useState("");
 
-  // Step form
+  // Create Step form
   const [stChapterId, setStChapterId] = useState("");
   const [stTitle, setStTitle] = useState("");
-  const [stPoints, setStPoints] = useState("20");
+  const [stPoints, setStPoints] = useState("10");
   const [stObjective, setStObjective] = useState("");
   const [stInstructions, setStInstructions] = useState("");
   const [stGuideLines, setStGuideLines] = useState("");
   const [stCodeTitle, setStCodeTitle] = useState("Starter Implementation");
   const [stCodeLang, setStCodeLang] = useState("python");
-  const [stCodeFile, setStCodeFile] = useState("app.py");
+  const [stCodeFile, setStCodeFile] = useState("lab.py");
   const [stCodeBody, setStCodeBody] = useState("");
-  const [stIdeInstr, setStIdeInstr] = useState("Open the project in VS Code or Antigravity and verify terminal output.");
+  const [stIdeInstr, setStIdeInstr] = useState(
+    "Open the project in VS Code, Google Colab, or Antigravity and verify output."
+  );
   const [stExpectedOut, setStExpectedOut] = useState("");
   const [stErrorText, setStErrorText] = useState("");
   const [stErrorFix, setStErrorFix] = useState("");
@@ -80,6 +114,9 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
         const firstCh = res.modules.flatMap((m) => m.chapters)[0];
         if (firstCh) setStChapterId((p) => p || firstCh.id);
       }
+      setErrMsg(null);
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : "Failed to load subjects.");
     } finally {
       setLoading(false);
     }
@@ -88,6 +125,199 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const tracks = useMemo(() => {
+    const set = new Set(modules.map((m) => m.track).filter(Boolean));
+    return ["ALL", ...Array.from(set)];
+  }, [modules]);
+
+  const filteredModules = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return modules.filter((m) => {
+      if (trackFilter !== "ALL" && m.track !== trackFilter) return false;
+      if (!q) return true;
+      return (
+        m.title.toLowerCase().includes(q) ||
+        m.track.toLowerCase().includes(q) ||
+        m.chapters.some((c) => c.title.toLowerCase().includes(q))
+      );
+    });
+  }, [modules, search, trackFilter]);
+
+  const toggleSubjectVisibility = async (mod: ModuleAdmin) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await internApiFetch(`/admin/modules/${mod.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_published: !mod.is_published }),
+      });
+      setMsg(
+        `'${mod.title}' is now ${!mod.is_published ? "Visible to students" : "Hidden from students"}.`
+      );
+      await load();
+      onChanged();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : "Failed to toggle visibility.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBulkVisibility = async (publish: boolean) => {
+    const ids = filteredModules.map((m) => m.id);
+    if (ids.length === 0) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await internApiFetch("/admin/modules/bulk-visibility", {
+        method: "POST",
+        body: JSON.stringify({ module_ids: ids, is_published: publish }),
+      });
+      setMsg(
+        `${ids.length} subject(s) marked as ${publish ? "Visible" : "Hidden"}.`
+      );
+      await load();
+      onChanged();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : "Bulk update failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const moveSubject = async (modId: string, direction: -1 | 1) => {
+    const idx = modules.findIndex((m) => m.id === modId);
+    const targetIdx = idx + direction;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= modules.length) return;
+
+    const reordered = [...modules];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+
+    setBusy(true);
+    setMsg(null);
+    try {
+      await internApiFetch("/admin/modules/reorder", {
+        method: "POST",
+        body: JSON.stringify({ ordered_ids: reordered.map((m) => m.id) }),
+      });
+      setMsg(`Updated sequence for '${moved.title}'.`);
+      await load();
+      onChanged();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : "Failed to reorder subjects.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const moveChapter = async (mod: ModuleAdmin, chId: string, direction: -1 | 1) => {
+    const idx = mod.chapters.findIndex((c) => c.id === chId);
+    const targetIdx = idx + direction;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= mod.chapters.length) return;
+
+    const reordered = [...mod.chapters];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+
+    setBusy(true);
+    try {
+      await internApiFetch("/admin/chapters/reorder", {
+        method: "POST",
+        body: JSON.stringify({ ordered_ids: reordered.map((c) => c.id) }),
+      });
+      await load();
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleChapterVisibility = async (ch: ChapterAdmin) => {
+    setBusy(true);
+    try {
+      await internApiFetch(`/admin/chapters/${ch.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_published: !ch.is_published }),
+      });
+      await load();
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const moveStep = async (ch: ChapterAdmin, stepId: string, direction: -1 | 1) => {
+    const idx = ch.steps.findIndex((s) => s.id === stepId);
+    const targetIdx = idx + direction;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= ch.steps.length) return;
+
+    const reordered = [...ch.steps];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+
+    setBusy(true);
+    try {
+      await internApiFetch("/admin/steps/reorder", {
+        method: "POST",
+        body: JSON.stringify({ ordered_ids: reordered.map((s) => s.id) }),
+      });
+      await load();
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleStepVisibility = async (st: StepAdmin) => {
+    setBusy(true);
+    try {
+      await internApiFetch(`/admin/steps/${st.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_published: !st.is_published }),
+      });
+      await load();
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openEditModal = (mod: ModuleAdmin) => {
+    setEditingSubject(mod);
+    setEditTitle(mod.title);
+    setEditDesc(mod.description);
+    setEditTrack(mod.track);
+    setEditHours(String(mod.estimated_hours));
+    setEditOrder(String(mod.order_index));
+  };
+
+  const handleSaveSubjectEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSubject) return;
+    setBusy(true);
+    try {
+      await internApiFetch(`/admin/modules/${editingSubject.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          description: editDesc.trim(),
+          track: editTrack.trim(),
+          estimated_hours: Number(editHours) || 4,
+          order_index: Number(editOrder) || 1,
+        }),
+      });
+      setEditingSubject(null);
+      setMsg("Subject updated.");
+      await load();
+      onChanged();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : "Failed to update subject.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleCreateModule = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,7 +333,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
     });
     setModTitle("");
     setModDesc("");
-    setMsg("Module created.");
+    setMsg("Subject / Module created.");
     await load();
     onChanged();
   };
@@ -122,7 +352,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
     });
     setChTitle("");
     setChSummary("");
-    setMsg("Chapter created.");
+    setMsg("Chapter / Module added.");
     await load();
     onChanged();
   };
@@ -139,7 +369,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
       ? [
           {
             title: stCodeTitle.trim() || "Code Snippet",
-            language: stCodeLang.trim() || "text",
+            language: stCodeLang.trim() || "python",
             filename: stCodeFile.trim() || undefined,
             code: stCodeBody,
           },
@@ -150,7 +380,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
           {
             error: stErrorText.trim(),
             cause: "Environment or configuration mismatch",
-            fix: stErrorFix.trim() || "Verify local environment and command syntax.",
+            fix: stErrorFix.trim() || "Verify local environment and syntax.",
           },
         ]
       : [];
@@ -160,7 +390,7 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
       body: JSON.stringify({
         chapter: stChapterId,
         title: stTitle.trim(),
-        points_reward: Number(stPoints) || 15,
+        points_reward: Number(stPoints) || 10,
         learning_objective: stObjective.trim(),
         practical_instructions: stInstructions.trim(),
         step_by_step_guide: guide,
@@ -187,6 +417,8 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
     m.chapters.map((c) => ({ id: c.id, label: `${m.title} → ${c.title}` }))
   );
 
+  const visibleCount = modules.filter((m) => m.is_published).length;
+
   return (
     <div className="space-y-6">
       {msg && (
@@ -194,329 +426,670 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
           {msg}
         </div>
       )}
+      {errMsg && (
+        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+          {errMsg}
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Create Module */}
-        <form
-          onSubmit={handleCreateModule}
-          className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
-        >
-          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <Plus className="w-4 h-4 text-[#0F3D3E]" /> Create Module
-          </h3>
-          <input
-            type="text"
-            required
-            placeholder="Module Title"
-            value={modTitle}
-            onChange={(e) => setModTitle(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-          <textarea
-            rows={2}
-            placeholder="Module Description"
-            value={modDesc}
-            onChange={(e) => setModDesc(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-          <div className="grid grid-cols-2 gap-2">
+      {/* Visibility & Sequence Control Toolbar */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-[#0F3D3E]" />
+              <span>Subjects Visibility & Sequence Control</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Control exactly which subjects are visible to interns ({visibleCount} of {modules.length} currently visible) and reorder their display sequence.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleBulkVisibility(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              <Eye className="w-3.5 h-3.5" /> Show Filtered
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleBulkVisibility(false)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              <EyeOff className="w-3.5 h-3.5" /> Hide Filtered
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreateForms((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{showCreateForms ? "Hide Add Forms" : "Add Subject / Chapter / Step"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Track"
-              value={modTrack}
-              onChange={(e) => setModTrack(e.target.value)}
-              className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-            />
-            <input
-              type="number"
-              min={1}
-              placeholder="Estimated Hours"
-              value={modHours}
-              onChange={(e) => setModHours(e.target.value)}
-              className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search subjects or modules..."
+              className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0F3D3E]"
             />
           </div>
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer"
-          >
-            Add Module
-          </button>
-        </form>
-
-        {/* Create Chapter */}
-        <form
-          onSubmit={handleCreateChapter}
-          className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
-        >
-          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <Plus className="w-4 h-4 text-[#0F3D3E]" /> Add Chapter to Module
-          </h3>
           <select
-            value={chModuleId}
-            onChange={(e) => setChModuleId(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"
-          >
-            {modules.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.title}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            required
-            placeholder="Chapter Title"
-            value={chTitle}
-            onChange={(e) => setChTitle(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-          <textarea
-            rows={2}
-            placeholder="Chapter Summary"
-            value={chSummary}
-            onChange={(e) => setChSummary(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer"
-          >
-            Add Chapter
-          </button>
-        </form>
-      </div>
-
-      {/* Add Practical Step */}
-      <form
-        onSubmit={handleCreateStep}
-        className="bg-white rounded-xl border border-slate-200 p-5 space-y-4"
-      >
-        <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-          <Plus className="w-4 h-4 text-[#0F3D3E]" /> Add Practical Step to Chapter
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <select
-            value={stChapterId}
-            onChange={(e) => setStChapterId(e.target.value)}
+            value={trackFilter}
+            onChange={(e) => setTrackFilter(e.target.value)}
             className="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"
           >
-            {allChapters.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
+            {tracks.map((tr) => (
+              <option key={tr} value={tr}>
+                {tr === "ALL" ? "All Tracks" : tr}
               </option>
             ))}
           </select>
-          <input
-            type="text"
-            required
-            placeholder="Step Title"
-            value={stTitle}
-            onChange={(e) => setStTitle(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-          <input
-            type="number"
-            min={0}
-            placeholder="Points Reward"
-            value={stPoints}
-            onChange={(e) => setStPoints(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
         </div>
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <textarea
-            rows={3}
-            required
-            placeholder="Learning Objective..."
-            value={stObjective}
-            onChange={(e) => setStObjective(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-          <textarea
-            rows={3}
-            required
-            placeholder="Practical Instructions..."
-            value={stInstructions}
-            onChange={(e) => setStInstructions(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-        </div>
+      {/* Collapsible Creation Forms */}
+      {showCreateForms && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form
+              onSubmit={handleCreateModule}
+              className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
+            >
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[#0F3D3E]" /> Create Subject / Module
+              </h3>
+              <input
+                type="text"
+                required
+                placeholder="Subject Title"
+                value={modTitle}
+                onChange={(e) => setModTitle(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+              <textarea
+                rows={2}
+                placeholder="Subject Description"
+                value={modDesc}
+                onChange={(e) => setModDesc(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  placeholder="Track"
+                  value={modTrack}
+                  onChange={(e) => setModTrack(e.target.value)}
+                  className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="Estimated Hours"
+                  value={modHours}
+                  onChange={(e) => setModHours(e.target.value)}
+                  className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer"
+              >
+                Add Subject
+              </button>
+            </form>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <textarea
-            rows={3}
-            placeholder="Step-by-Step Guide (one step per line)..."
-            value={stGuideLines}
-            onChange={(e) => setStGuideLines(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-          <textarea
-            rows={3}
-            placeholder="VS Code / Antigravity Instructions..."
-            value={stIdeInstr}
-            onChange={(e) => setStIdeInstr(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-        </div>
-
-        <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">
-          <p className="text-xs font-bold text-slate-700">Code Snippet (Optional)</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input
-              type="text"
-              placeholder="Snippet Title"
-              value={stCodeTitle}
-              onChange={(e) => setStCodeTitle(e.target.value)}
-              className="px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white"
-            />
-            <input
-              type="text"
-              placeholder="Language (e.g. python, ts, bash)"
-              value={stCodeLang}
-              onChange={(e) => setStCodeLang(e.target.value)}
-              className="px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white"
-            />
-            <input
-              type="text"
-              placeholder="Filename (e.g. main.py)"
-              value={stCodeFile}
-              onChange={(e) => setStCodeFile(e.target.value)}
-              className="px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white"
-            />
+            <form
+              onSubmit={handleCreateChapter}
+              className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
+            >
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[#0F3D3E]" /> Add Module / Chapter to Subject
+              </h3>
+              <select
+                value={chModuleId}
+                onChange={(e) => setChModuleId(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"
+              >
+                {modules.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.title}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Module / Chapter Title"
+                value={chTitle}
+                onChange={(e) => setChTitle(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+              <textarea
+                rows={2}
+                placeholder="Summary"
+                value={chSummary}
+                onChange={(e) => setChSummary(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer"
+              >
+                Add Chapter
+              </button>
+            </form>
           </div>
-          <textarea
-            rows={4}
-            placeholder="Paste code snippet here..."
-            value={stCodeBody}
-            onChange={(e) => setStCodeBody(e.target.value)}
-            className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 bg-white"
-          />
+
+          <form
+            onSubmit={handleCreateStep}
+            className="bg-white rounded-xl border border-slate-200 p-5 space-y-4"
+          >
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Plus className="w-4 h-4 text-[#0F3D3E]" /> Add Practical Topic / Step
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <select
+                value={stChapterId}
+                onChange={(e) => setStChapterId(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"
+              >
+                {allChapters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                placeholder="Topic / Step Title"
+                value={stTitle}
+                onChange={(e) => setStTitle(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+              <input
+                type="number"
+                min={0}
+                placeholder="Points Reward"
+                value={stPoints}
+                onChange={(e) => setStPoints(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <textarea
+                rows={3}
+                required
+                placeholder="Learning Objective..."
+                value={stObjective}
+                onChange={(e) => setStObjective(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+              <textarea
+                rows={3}
+                required
+                placeholder="Practical Instructions..."
+                value={stInstructions}
+                onChange={(e) => setStInstructions(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <textarea
+                rows={3}
+                placeholder="Step-by-Step Guide (one step per line)..."
+                value={stGuideLines}
+                onChange={(e) => setStGuideLines(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+              <textarea
+                rows={3}
+                placeholder="VS Code / Google Colab / Antigravity Instructions..."
+                value={stIdeInstr}
+                onChange={(e) => setStIdeInstr(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+            </div>
+
+            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">
+              <p className="text-xs font-bold text-slate-700">Code Snippet (Optional)</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  placeholder="Snippet Title"
+                  value={stCodeTitle}
+                  onChange={(e) => setStCodeTitle(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Language (python, sql, bash)"
+                  value={stCodeLang}
+                  onChange={(e) => setStCodeLang(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Filename"
+                  value={stCodeFile}
+                  onChange={(e) => setStCodeFile(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs rounded border border-slate-300 bg-white"
+                />
+              </div>
+              <textarea
+                rows={4}
+                placeholder="Paste code snippet here..."
+                value={stCodeBody}
+                onChange={(e) => setStCodeBody(e.target.value)}
+                className="w-full px-3 py-2 text-xs font-mono rounded border border-slate-300 bg-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input
+                type="text"
+                placeholder="Expected Output"
+                value={stExpectedOut}
+                onChange={(e) => setStExpectedOut(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+              <input
+                type="text"
+                placeholder="Common Error (Optional)"
+                value={stErrorText}
+                onChange={(e) => setStErrorText(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+              <input
+                type="text"
+                placeholder="Error Fix (Optional)"
+                value={stErrorFix}
+                onChange={(e) => setStErrorFix(e.target.value)}
+                className="px-3 py-2 text-xs rounded-lg border border-slate-300"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold cursor-pointer"
+            >
+              Save Practical Step
+            </button>
+          </form>
         </div>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <input
-            type="text"
-            placeholder="Expected Output"
-            value={stExpectedOut}
-            onChange={(e) => setStExpectedOut(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-          <input
-            type="text"
-            placeholder="Common Error (Optional)"
-            value={stErrorText}
-            onChange={(e) => setStErrorText(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-          <input
-            type="text"
-            placeholder="Error Fix (Optional)"
-            value={stErrorFix}
-            onChange={(e) => setStErrorFix(e.target.value)}
-            className="px-3 py-2 text-xs rounded-lg border border-slate-300"
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-lg bg-[#0F3D3E] hover:bg-[#134E4A] text-white text-xs font-semibold cursor-pointer"
-        >
-          Save Practical Step
-        </button>
-      </form>
-
-      {/* Existing Curriculum Tree */}
+      {/* Subjects Sequence & Visibility Table/List */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-[#0F3D3E]" />
-          <h3 className="text-sm font-bold text-slate-900">
-            Published Curriculum Structure ({modules.length} Modules)
-          </h3>
+        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs font-bold text-slate-700">
+          <span>
+            Subjects & Curriculum Order ({filteredModules.length} shown)
+          </span>
+          <span className="text-slate-500 font-normal">
+            Use ↑ / ↓ to reorder sequence · Click Visible/Hidden to control student access
+          </span>
         </div>
+
         {loading ? (
-          <div className="p-6 text-xs text-slate-500 flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading modules...
+          <div className="p-8 text-xs text-slate-500 flex items-center justify-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-[#0F3D3E]" /> Loading curriculum...
           </div>
+        ) : filteredModules.length === 0 ? (
+          <div className="p-6 text-xs text-slate-500">No subjects match your filter.</div>
         ) : (
           <div className="divide-y divide-slate-200">
-            {modules.map((m) => (
-              <div key={m.id} className="p-5 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">{m.title}</h4>
-                    <p className="text-xs text-slate-500">
-                      {m.track} · {m.estimated_hours}h · {m.chapters.length} chapters
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!confirm(`Delete module '${m.title}'?`)) return;
-                      await internApiFetch(`/admin/modules/${m.id}`, { method: "DELETE" });
-                      await load();
-                      onChanged();
-                    }}
-                    className="p-1.5 rounded border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+            {filteredModules.map((m) => {
+              const globalIdx = modules.findIndex((item) => item.id === m.id);
+              const totalSteps = m.chapters.reduce((acc, c) => acc + c.steps.length, 0);
+              const isExpanded = expandedSubjects[m.id] ?? false;
 
-                <div className="pl-4 border-l-2 border-slate-200 space-y-3">
-                  {m.chapters.map((ch) => (
-                    <div key={ch.id} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
-                        <span>
-                          Chapter {ch.order_index}: {ch.title}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (!confirm(`Delete chapter '${ch.title}'?`)) return;
-                            await internApiFetch(`/admin/chapters/${ch.id}`, { method: "DELETE" });
-                            await load();
-                            onChanged();
-                          }}
-                          className="text-red-600 hover:underline text-[11px] cursor-pointer"
-                        >
-                          Delete Chapter
-                        </button>
-                      </div>
-                      <div className="space-y-1 pl-3">
-                        {ch.steps.map((st) => (
-                          <div
-                            key={st.id}
-                            className="flex items-center justify-between px-3 py-1.5 rounded bg-slate-50 border border-slate-200 text-xs"
+              return (
+                <div key={m.id} className={m.is_published ? "bg-white" : "bg-slate-50/70"}>
+                  <div className="p-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="px-2 py-1 rounded bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 shrink-0">
+                        #{m.order_index}
+                      </span>
+
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4
+                            className={`text-sm font-bold ${
+                              m.is_published ? "text-slate-900" : "text-slate-500 line-through"
+                            }`}
                           >
-                            <span>
-                              Step {st.order_index}: <strong>{st.title}</strong> (+{st.points_reward} pts)
-                            </span>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (!confirm(`Delete step '${st.title}'?`)) return;
-                                await internApiFetch(`/admin/steps/${st.id}`, { method: "DELETE" });
-                                await load();
-                                onChanged();
-                              }}
-                              className="text-red-600 hover:underline text-[11px] cursor-pointer"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        ))}
+                            {m.title}
+                          </h4>
+                          <span className="px-2 py-0.5 rounded bg-teal-50 border border-teal-200 text-[10px] font-semibold text-[#0F3D3E]">
+                            {m.track}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {m.chapters.length} modules · {totalSteps} topics/steps · {m.estimated_hours}h
+                        </p>
                       </div>
                     </div>
-                  ))}
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {/* Visibility Toggle */}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => toggleSubjectVisibility(m)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold border cursor-pointer transition-colors ${
+                          m.is_published
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                            : "bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200"
+                        }`}
+                      >
+                        {m.is_published ? (
+                          <>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Visible</span>
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="w-3.5 h-3.5" />
+                            <span>Hidden</span>
+                          </>
+                        )}
+                      </button>
+
+                      {/* Sequence Controls */}
+                      <button
+                        type="button"
+                        disabled={busy || globalIdx <= 0}
+                        onClick={() => moveSubject(m.id, -1)}
+                        title="Move Subject Up"
+                        className="p-1.5 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-35 text-slate-700 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || globalIdx >= modules.length - 1}
+                        onClick={() => moveSubject(m.id, 1)}
+                        title="Move Subject Down"
+                        className="p-1.5 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-35 text-slate-700 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(m)}
+                        title="Edit Subject & Sequence"
+                        className="p-1.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedSubjects((p) => ({ ...p, [m.id]: !isExpanded }))
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                      >
+                        <span>Modules ({m.chapters.length})</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform ${
+                            isExpanded ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm(`Delete subject '${m.title}' and all its modules/steps?`))
+                            return;
+                          await internApiFetch(`/admin/modules/${m.id}`, { method: "DELETE" });
+                          await load();
+                          onChanged();
+                        }}
+                        title="Delete Subject"
+                        className="p-1.5 rounded border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Expanded Chapters & Steps */}
+                  {isExpanded && (
+                    <div className="px-5 pb-5 pt-2 bg-slate-50/60 border-t border-slate-200 space-y-3">
+                      {m.chapters.map((ch, cIdx) => (
+                        <div
+                          key={ch.id}
+                          className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-xs font-bold text-slate-800">
+                              #{ch.order_index} · {ch.title}{" "}
+                              <span className="font-normal text-slate-500">
+                                ({ch.steps.length} steps)
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => toggleChapterVisibility(ch)}
+                                className={`px-2 py-0.5 rounded text-[11px] font-semibold border cursor-pointer ${
+                                  ch.is_published
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    : "bg-slate-100 text-slate-500 border-slate-300"
+                                }`}
+                              >
+                                {ch.is_published ? "Visible" : "Hidden"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy || cIdx === 0}
+                                onClick={() => moveChapter(m, ch.id, -1)}
+                                className="p-1 rounded border border-slate-200 disabled:opacity-35 cursor-pointer"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy || cIdx === m.chapters.length - 1}
+                                onClick={() => moveChapter(m, ch.id, 1)}
+                                className="p-1 rounded border border-slate-200 disabled:opacity-35 cursor-pointer"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!confirm(`Delete chapter '${ch.title}'?`)) return;
+                                  await internApiFetch(`/admin/chapters/${ch.id}`, {
+                                    method: "DELETE",
+                                  });
+                                  await load();
+                                  onChanged();
+                                }}
+                                className="text-red-600 hover:underline text-[11px] ml-1 cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1 pl-2">
+                            {ch.steps.map((st, sIdx) => (
+                              <div
+                                key={st.id}
+                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded bg-slate-50 border border-slate-200 text-xs"
+                              >
+                                <span className={!st.is_published ? "text-slate-400 line-through" : ""}>
+                                  Step {st.order_index}: <strong>{st.title}</strong> (+{st.points_reward} pts)
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => toggleStepVisibility(st)}
+                                    className={`px-2 py-0.5 rounded text-[10px] font-semibold border cursor-pointer ${
+                                      st.is_published
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : "bg-slate-100 text-slate-500 border-slate-300"
+                                    }`}
+                                  >
+                                    {st.is_published ? "Visible" : "Hidden"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy || sIdx === 0}
+                                    onClick={() => moveStep(ch, st.id, -1)}
+                                    className="p-1 rounded border border-slate-200 bg-white disabled:opacity-35 cursor-pointer"
+                                  >
+                                    <ArrowUp className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy || sIdx === ch.steps.length - 1}
+                                    onClick={() => moveStep(ch, st.id, 1)}
+                                    className="p-1 rounded border border-slate-200 bg-white disabled:opacity-35 cursor-pointer"
+                                  >
+                                    <ArrowDown className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      if (!confirm(`Delete step '${st.title}'?`)) return;
+                                      await internApiFetch(`/admin/steps/${st.id}`, {
+                                        method: "DELETE",
+                                      });
+                                      await load();
+                                      onChanged();
+                                    }}
+                                    className="text-red-600 hover:underline text-[11px] ml-1 cursor-pointer"
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
+
+      {/* Edit Subject Modal */}
+      {editingSubject && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveSubjectEdit}
+            className="bg-white rounded-xl border border-slate-200 max-w-lg w-full p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-sm font-bold text-slate-900">
+                Edit Subject & Sequence
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingSubject(null)}
+                className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Title</label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Description</label>
+                <textarea
+                  rows={3}
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Track</label>
+                  <input
+                    type="text"
+                    value={editTrack}
+                    onChange={(e) => setEditTrack(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Sequence #</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={editOrder}
+                    onChange={(e) => setEditOrder(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Hours</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={editHours}
+                    onChange={(e) => setEditHours(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingSubject(null)}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-4 py-2 rounded-lg bg-[#0F3D3E] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -147,6 +147,59 @@ class InternshipPortalWorkflowTests(TestCase):
         self.assertEqual(deduct.status_code, 201)
         self.assertEqual(deduct.json()["new_total_points"], 20)
 
+    def test_admin_subject_visibility_and_sequence_control(self):
+        admin_auth = self._login("intern_admin", "CodexPetra@2026")
+        admin_headers = {"HTTP_AUTHORIZATION": f"Bearer {admin_auth['access_token']}"}
+
+        self.client.post(
+            "/api/v1/intern/admin/students/",
+            {
+                "username": "ds_intern_1",
+                "email": "ds1@codexpetra.com",
+                "full_name": "Riya Verma",
+                "password": "Password123!",
+            },
+            format="json",
+            **admin_headers,
+        )
+        st_auth = self._login("ds_intern_1", "Password123!")
+        st_headers = {"HTTP_AUTHORIZATION": f"Bearer {st_auth['access_token']}"}
+
+        mods_res = self.client.get("/api/v1/intern/admin/modules/", **admin_headers)
+        self.assertEqual(mods_res.status_code, 200)
+        modules = mods_res.json()["modules"]
+        self.assertGreaterEqual(len(modules), 16)
+
+        # Hide first subject and swap order of 2nd and 3rd
+        first_id = modules[0]["id"]
+        second_id = modules[1]["id"]
+        third_id = modules[2]["id"]
+
+        hide_res = self.client.patch(
+            f"/api/v1/intern/admin/modules/{first_id}/",
+            {"is_published": False},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(hide_res.status_code, 200)
+
+        reordered_ids = [third_id, second_id] + [
+            m["id"] for m in modules if m["id"] not in (first_id, second_id, third_id)
+        ] + [first_id]
+        reorder_res = self.client.post(
+            "/api/v1/intern/admin/modules/reorder/",
+            {"ordered_ids": reordered_ids},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(reorder_res.status_code, 200)
+
+        student_curr = self.client.get("/api/v1/intern/student/curriculum/", **st_headers).json()["modules"]
+        visible_ids = [m["id"] for m in student_curr]
+        self.assertNotIn(first_id, visible_ids)
+        self.assertEqual(visible_ids[0], third_id)
+        self.assertEqual(visible_ids[1], second_id)
+
     def test_existing_gate_health_endpoint_intact(self):
         res = self.client.get("/api/v1/health/")
         self.assertEqual(res.status_code, 200)

@@ -102,13 +102,13 @@ function PracticeWorkspace() {
         );
         setModules(res.modules);
 
-        // Expand all or requested module by default
+        // Expand only the requested/first active module so sidebar stays tidy across 15+ subjects
         setExpandedModules((prev) => {
-          const next = { ...prev };
+          if (Object.keys(prev).length > 0) return prev;
+          const next: Record<string, boolean> = {};
+          const defaultExpandId = requestedModuleId || res.modules[0]?.id;
           for (const m of res.modules) {
-            if (!(m.id in next)) {
-              next[m.id] = requestedModuleId ? m.id === requestedModuleId : true;
-            }
+            next[m.id] = m.id === defaultExpandId;
           }
           return next;
         });
@@ -316,7 +316,7 @@ function PracticeWorkspace() {
 
       <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
         {filteredModules.map((mod) => {
-          const isOpen = expandedModules[mod.id] ?? true;
+          const isOpen = searchQuery.trim() ? true : (expandedModules[mod.id] ?? false);
           return (
             <div key={mod.id} className="rounded-lg border border-slate-200 overflow-hidden bg-white">
               <button

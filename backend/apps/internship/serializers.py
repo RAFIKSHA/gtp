@@ -69,6 +69,7 @@ class InternChapterAdminSerializer(serializers.ModelSerializer):
             "summary",
             "order_index",
             "is_published",
+            "unlock_steps",
             "assessment_data",
             "steps",
             "created_at",

@@ -197,16 +197,16 @@ def build_student_curriculum(intern: InternProfile) -> list[dict]:
                     ch_approved += 1
 
                 latest = latest_by_step.get(sid)
+                is_unlocked = bool(ch.unlock_steps) or previous_step_approved or is_approved or latest is not None
+
                 if is_approved:
                     step_status = "approved"
                 elif latest is not None:
                     step_status = latest.status
-                elif previous_step_approved:
+                elif is_unlocked:
                     step_status = "unlocked"
                 else:
                     step_status = "locked"
-
-                is_unlocked = previous_step_approved or is_approved or latest is not None
 
                 steps_out.append(
                     {
@@ -241,6 +241,7 @@ def build_student_curriculum(intern: InternProfile) -> list[dict]:
                     "slug": ch.slug,
                     "summary": ch.summary,
                     "order_index": ch.order_index,
+                    "unlock_steps": bool(ch.unlock_steps),
                     "total_steps": len(steps_out),
                     "completed_steps": ch_approved,
                     "assessment_data": ch.assessment_data or {},

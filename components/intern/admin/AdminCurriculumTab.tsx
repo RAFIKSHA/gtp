@@ -43,6 +43,7 @@ interface ChapterAdmin {
   summary: string;
   order_index: number;
   is_published: boolean;
+  unlock_steps: boolean;
   steps: StepAdmin[];
 }
 
@@ -914,6 +915,31 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
                                 }`}
                               >
                                 {ch.is_published ? "Visible" : "Hidden"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={async () => {
+                                  setBusy(true);
+                                  try {
+                                    await internApiFetch(`/admin/chapters/${ch.id}`, {
+                                      method: "PATCH",
+                                      body: JSON.stringify({ unlock_steps: !ch.unlock_steps }),
+                                    });
+                                    await load();
+                                    onChanged();
+                                  } finally {
+                                    setBusy(false);
+                                  }
+                                }}
+                                className={`px-2 py-0.5 rounded text-[11px] font-semibold border cursor-pointer ${
+                                  ch.unlock_steps
+                                    ? "bg-purple-50 text-[#6D28D9] border-purple-200"
+                                    : "bg-slate-50 text-slate-600 border-slate-300"
+                                }`}
+                                title="Toggle whether all steps in this module are unlocked immediately or require sequential approval"
+                              >
+                                {ch.unlock_steps ? "All Steps Unlocked" : "Sequential Lock"}
                               </button>
                               <button
                                 type="button"

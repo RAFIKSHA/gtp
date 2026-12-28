@@ -106,6 +106,7 @@ class InternChapter(models.Model):
     summary = models.TextField(blank=True, default="")
     order_index = models.PositiveIntegerField(default=1, db_index=True)
     is_published = models.BooleanField(default=True, db_index=True)
+    unlock_steps = models.BooleanField(default=False)
     assessment_data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

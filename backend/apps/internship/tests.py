@@ -232,6 +232,7 @@ class InternshipPortalWorkflowTests(TestCase):
         numpy_mod = next(m for m in curr if m["slug"] == "subject-03-numpy")
         mod01 = next(c for c in numpy_mod["chapters"] if c["slug"] == "module-01-introduction-to-numpy")
         self.assertEqual(len(mod01["steps"]), 6)
+        self.assertTrue(all(st["is_unlocked"] for st in mod01["steps"]))
         self.assertEqual(len(mod01["assessment_data"]["mcqs"]), 10)
         self.assertEqual(len(mod01["assessment_data"]["coding_challenges"]), 5)
         self.assertIn("visual_diagram", mod01["steps"][0]["lesson_data"])

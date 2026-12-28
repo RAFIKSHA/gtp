@@ -11,7 +11,6 @@ import {
   CheckSquare,
   Clock,
   ExternalLink,
-  ImagePlus,
   Loader2,
   Lock,
   Plus,
@@ -399,14 +398,14 @@ function ProjectWorkspaceContent() {
                         {!item.is_unlocked ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-stone-500">
                             <Lock className="w-3 h-3" />
-                            Locked
+                            Session Locked
                           </span>
                         ) : (
                           <StatusPill status={item.status} />
                         )}
                       </div>
                       <p className="text-xs font-semibold text-zinc-900 mt-1 line-clamp-1">
-                        {item.is_unlocked ? item.title : "Locked until admin unlock"}
+                        {item.title}
                       </p>
                     </button>
                   );
@@ -765,6 +764,45 @@ function ProjectWorkspaceContent() {
                   </div>
                 )}
               </section>
+
+              {/* Coming Days Schedule (Session Locked by Admin) */}
+              {timeline.some((t) => !t.is_unlocked) && (
+                <section className="bg-white rounded-2xl border border-stone-200 p-6 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-intern-serif text-base font-bold text-zinc-900">
+                        Coming Days Tasks ({timeline.filter((t) => !t.is_unlocked).length})
+                      </h3>
+                      <p className="text-xs text-zinc-500">
+                        Upcoming project schedule preview. Detailed instructions and submission open only after admin unlocks each session.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-[#FAF9F7]">
+                    {timeline
+                      .filter((t) => !t.is_unlocked)
+                      .map((upcoming) => (
+                        <div
+                          key={upcoming.task_id}
+                          className="px-4 py-3 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="px-2 py-0.5 rounded bg-stone-200 text-zinc-800 text-[11px] font-bold font-intern-mono shrink-0">
+                              Day {String(upcoming.day_number).padStart(2, "0")}
+                            </span>
+                            <span className="text-xs font-semibold text-zinc-800 truncate">
+                              {upcoming.title}
+                            </span>
+                          </div>
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-stone-100 border border-stone-200 text-[11px] font-semibold text-stone-600 shrink-0">
+                            <Lock className="w-3 h-3" />
+                            Session Locked
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </section>
+              )}
             </>
           )}
         </div>

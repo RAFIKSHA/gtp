@@ -442,6 +442,7 @@ export interface StudentProjectSummary {
     status: ProjectTaskStatus;
     is_unlocked: boolean;
   } | null;
+  upcoming_days?: StudentProjectTimelineItem[];
 }
 
 export interface StudentProjectTimelineItem {

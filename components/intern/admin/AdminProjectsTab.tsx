@@ -52,6 +52,85 @@ const STATUS_BADGE_MAP: Record<ProjectTaskStatus, { label: string; cls: string }
   approved: { label: "Approved", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
 };
 
+interface ParsedScheduleTask {
+  day_number: number;
+  title: string;
+  expected_deliverables: string;
+  instructions: string;
+  points_reward: number;
+}
+
+function parseScheduleTable(rawText: string): ParsedScheduleTask[] {
+  if (!rawText.trim()) return [];
+  const parsed: ParsedScheduleTask[] = [];
+  let autoDay = 1;
+
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^[|\-\s:]+$/.test(line)) continue;
+
+    let cols: string[] = [];
+    if (line.includes("\t")) {
+      cols = line.split("\t").map((c) => c.trim()).filter((c) => c !== "");
+    } else if (line.includes("|")) {
+      cols = line.replace(/^\|+|\|+$/g, "").split("|").map((c) => c.trim());
+    } else {
+      cols = line.split(/\s{2,}/).map((c) => c.trim()).filter(Boolean);
+      if (cols.length < 2 && line.includes(",")) {
+        cols = line.split(",").map((c) => c.trim());
+      }
+    }
+
+    if (cols.length === 0) continue;
+    const firstLower = cols[0].toLowerCase();
+    if (
+      firstLower === "day" ||
+      firstLower === "day no" ||
+      firstLower === "day #" ||
+      firstLower === "sr" ||
+      (cols[1] && cols[1].toLowerCase().includes("assigned task"))
+    ) {
+      continue;
+    }
+
+    const dayMatch = firstLower.match(/^(?:day\s*)?0*(\d+)$/);
+    let dayNum = autoDay;
+    let title = "";
+    let expected = "";
+    let instructions = "";
+
+    if (dayMatch && cols.length >= 2) {
+      dayNum = Math.max(1, Number(dayMatch[1]));
+      title = cols[1] || "";
+      expected = cols[2] || "";
+      instructions = cols[3] || "";
+    } else {
+      title = cols[0] || "";
+      expected = cols[1] || "";
+      instructions = cols[2] || "";
+    }
+
+    if (!title.trim()) continue;
+    const finalInstructions =
+      instructions.trim() ||
+      `Complete Day ${String(dayNum).padStart(2, "0")}: ${title.trim()}.${
+        expected.trim() ? `\n\nExpected Output:\n${expected.trim()}` : ""
+      }`;
+
+    parsed.push({
+      day_number: dayNum,
+      title: title.trim(),
+      expected_deliverables: expected.trim(),
+      instructions: finalInstructions,
+      points_reward: 25,
+    });
+    autoDay = Math.max(autoDay + 1, dayNum + 1);
+  }
+
+  return parsed;
+}
+
 function TaskStatusPill({ status }: { status: ProjectTaskStatus }) {
   const meta = STATUS_BADGE_MAP[status] || STATUS_BADGE_MAP.locked;
   return (
@@ -81,6 +160,12 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
   const [projDuration, setProjDuration] = useState("15");
   const [projStatus, setProjStatus] = useState<"active" | "paused" | "archived">("active");
   const [projAssignedIds, setProjAssignedIds] = useState<string[]>([]);
+  const [projBulkSchedule, setProjBulkSchedule] = useState("");
+
+  // Bulk schedule import modal state (existing project)
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkText, setBulkText] = useState("");
+  const [bulkReplace, setBulkReplace] = useState(false);
 
   // Daily task create/edit form state
   const [showTaskForm, setShowTaskForm] = useState(false);
@@ -217,6 +302,7 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
     setProjDuration("15");
     setProjStatus("active");
     setProjAssignedIds([]);
+    setProjBulkSchedule("");
     setShowProjectForm(true);
   };
 
@@ -252,13 +338,22 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
         });
         notifySuccess("Project updated.");
       } else {
+        const parsedTasks = parseScheduleTable(projBulkSchedule);
+        if (parsedTasks.length > 0) {
+          payload.daily_tasks = parsedTasks;
+          payload.duration_days = Math.max(parsedTasks.length, Number(projDuration) || parsedTasks.length);
+        }
         payload.assigned_intern_ids = projAssignedIds;
         const res = await internApiFetch<{ project: InternProjectAdmin }>("/admin/projects", {
           method: "POST",
           body: JSON.stringify(payload),
         });
         setSelectedProjectId(res.project.id);
-        notifySuccess("Project created.");
+        notifySuccess(
+          parsedTasks.length > 0
+            ? `Project created with ${parsedTasks.length} daily tasks (Day 01 unlocked, remaining days session-locked).`
+            : "Project created."
+        );
       }
       setShowProjectForm(false);
       await loadCore();
@@ -517,6 +612,78 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
       await Promise.all([loadCore(), loadAssignmentProgress(assignmentId)]);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to unlock task.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleBulkImportTasks = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProject) return;
+    const parsedTasks = parseScheduleTable(bulkText);
+    if (parsedTasks.length === 0) {
+      setErrorMsg("Could not parse any rows. Paste Day, Assigned task, and Expected output columns.");
+      return;
+    }
+
+    setBusyKey("bulk-import");
+    setErrorMsg(null);
+    try {
+      const res = await internApiFetch<{ detail: string }>(
+        `/admin/projects/${selectedProject.id}/tasks/bulk`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            daily_tasks: parsedTasks,
+            replace_existing: bulkReplace,
+            update_duration: true,
+          }),
+        }
+      );
+      setShowBulkModal(false);
+      setBulkText("");
+      notifySuccess(res.detail);
+      await loadCore();
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Bulk import failed.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleLockSpecificTask = async (assignmentId: string, taskId: string) => {
+    setBusyKey(`lock-task-${taskId}`);
+    setErrorMsg(null);
+    try {
+      const res = await internApiFetch<{ detail: string }>(
+        `/admin/projects/assignments/${assignmentId}/tasks/${taskId}/lock`,
+        { method: "POST" }
+      );
+      notifySuccess(res.detail);
+      await Promise.all([loadCore(), loadAssignmentProgress(assignmentId)]);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to session-lock task.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleLockFutureTasks = async (assignmentId: string, keepUntilDay = 1) => {
+    setBusyKey(`lock-future-${assignmentId}`);
+    setErrorMsg(null);
+    try {
+      const res = await internApiFetch<{ detail: string }>(
+        `/admin/projects/assignments/${assignmentId}/lock-future`,
+        {
+          method: "POST",
+          body: JSON.stringify({ keep_until_day: keepUntilDay }),
+        }
+      );
+      notifySuccess(res.detail);
+      await Promise.all([loadCore(), loadAssignmentProgress(assignmentId)]);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to session-lock coming days.");
     } finally {
       setBusyKey(null);
     }
@@ -843,14 +1010,28 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
                         Day 01 unlocks automatically upon assignment. Days 02+ remain locked until explicitly unlocked by admin.
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openAddTask(selectedProject)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add Daily Task</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBulkText("");
+                          setBulkReplace(false);
+                          setShowBulkModal(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[#6D28D9] text-xs font-semibold cursor-pointer"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>Bulk Paste Schedule</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openAddTask(selectedProject)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Daily Task</span>
+                      </button>
+                    </div>
                   </div>
 
                   {!selectedProject.daily_tasks || selectedProject.daily_tasks.length === 0 ? (
@@ -1181,15 +1362,26 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
             </div>
 
             {assignmentDetail && (
-              <button
-                type="button"
-                onClick={() => handleUnlockNextDay(assignmentDetail.assignment.id, false)}
-                disabled={busyKey === `unlock-next-${assignmentDetail.assignment.id}`}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold cursor-pointer"
-              >
-                <Unlock className="w-3.5 h-3.5" />
-                <span>Unlock Next Day</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleLockFutureTasks(assignmentDetail.assignment.id, 1)}
+                  disabled={busyKey === `lock-future-${assignmentDetail.assignment.id}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-zinc-800 text-xs font-semibold cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Session-Lock Coming Days</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleUnlockNextDay(assignmentDetail.assignment.id, false)}
+                  disabled={busyKey === `unlock-next-${assignmentDetail.assignment.id}`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Unlock className="w-3.5 h-3.5" />
+                  <span>Unlock Next Day</span>
+                </button>
+              </div>
             )}
           </div>
 
@@ -1286,6 +1478,15 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>Reopen Task</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleLockSpecificTask(assignmentDetail.assignment.id, row.task_id)}
+                            disabled={busyKey === `lock-task-${row.task_id}`}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-rose-50 text-xs font-semibold text-rose-700 cursor-pointer"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Session Lock</span>
                           </button>
                         </>
                       )}
@@ -1411,6 +1612,48 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
                   </div>
                 </div>
               )}
+
+              {!editingProject && (
+                <div className="pt-1 border-t border-stone-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      Paste Daily Task Track (Optional — Auto-sets Day 01..N)
+                    </label>
+                    {parseScheduleTable(projBulkSchedule).length > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
+                        {parseScheduleTable(projBulkSchedule).length} Days Detected
+                      </span>
+                    )}
+                  </div>
+                  <textarea
+                    rows={5}
+                    value={projBulkSchedule}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setProjBulkSchedule(val);
+                      const count = parseScheduleTable(val).length;
+                      if (count > 0) setProjDuration(String(count));
+                    }}
+                    placeholder={"Day\tAssigned task\tExpected output\n01\tAudit existing modules\tAudit document\n02\tStructure syllabus\tTopic mapping"}
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-intern-mono"
+                  />
+                  {parseScheduleTable(projBulkSchedule).length > 0 && (
+                    <div className="max-h-36 overflow-y-auto rounded-xl border border-stone-200 bg-[#FAF9F7] divide-y divide-stone-200">
+                      {parseScheduleTable(projBulkSchedule).map((row) => (
+                        <div key={row.day_number} className="px-3 py-1.5 text-[11px] flex items-center justify-between gap-2">
+                          <span className="font-semibold text-zinc-900">
+                            <span className="font-intern-mono text-[#6D28D9] mr-1.5">
+                              Day {String(row.day_number).padStart(2, "0")}
+                            </span>
+                            {row.title}
+                          </span>
+                          <span className="text-zinc-500 truncate max-w-[180px]">{row.expected_deliverables}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -1427,6 +1670,83 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
                 className="px-4 py-2 rounded-xl bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
               >
                 {busyKey === "save-project" ? "Saving..." : editingProject ? "Save Changes" : "Create Project"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showBulkModal && selectedProject && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleBulkImportTasks}
+            className="bg-white rounded-2xl border border-stone-200 max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-intern-serif text-lg font-bold text-zinc-900">
+                  Bulk Paste Daily Track — {selectedProject.name}
+                </h3>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Paste rows from Sheets, Excel, or Markdown (Day, Assigned task, Expected output). Day 01 unlocks; coming days remain session-locked.
+                </p>
+              </div>
+              <button type="button" onClick={() => setShowBulkModal(false)} className="text-zinc-500 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <textarea
+              rows={8}
+              required
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              placeholder={"Day\tAssigned task\tExpected output\n01\tPortal audit + content structure\tExisting content audit\n02\tCSE syllabus\tAll subjects, topics, subtopics"}
+              className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-intern-mono"
+            />
+
+            <label className="flex items-center gap-2 text-xs font-medium text-zinc-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={bulkReplace}
+                onChange={(e) => setBulkReplace(e.target.checked)}
+              />
+              <span>Replace existing daily tasks on this project</span>
+            </label>
+
+            {parseScheduleTable(bulkText).length > 0 && (
+              <div className="rounded-xl border border-stone-200 bg-[#FAF9F7] p-3 space-y-1.5 max-h-48 overflow-y-auto">
+                <div className="text-[11px] font-bold text-emerald-700">
+                  Preview: {parseScheduleTable(bulkText).length} daily tasks ready to import
+                </div>
+                {parseScheduleTable(bulkText).map((row) => (
+                  <div key={row.day_number} className="text-xs flex items-center justify-between gap-2 py-1 border-t border-stone-200">
+                    <span className="font-semibold text-zinc-900">
+                      <span className="font-intern-mono text-[#6D28D9] mr-2">
+                        Day {String(row.day_number).padStart(2, "0")}
+                      </span>
+                      {row.title}
+                    </span>
+                    <span className="text-[11px] text-zinc-500 truncate max-w-xs">{row.expected_deliverables}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(false)}
+                className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-semibold text-zinc-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busyKey === "bulk-import"}
+                className="px-4 py-2 rounded-xl bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
+              >
+                {busyKey === "bulk-import" ? "Importing..." : "Import Daily Track"}
               </button>
             </div>
           </form>

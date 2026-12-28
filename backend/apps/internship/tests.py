@@ -557,3 +557,131 @@ class ProjectDailyTaskWorkflowTests(TestCase):
             **admin_headers,
         )
         self.assertEqual(reorder_res.status_code, 200)
+
+    def test_bulk_schedule_paste_upcoming_days_and_session_lock(self):
+        admin_auth = self._login("intern_admin", "CodexPetra@2026")
+        admin_headers = {"HTTP_AUTHORIZATION": f"Bearer {admin_auth['access_token']}"}
+
+        st_res = self.client.post(
+            "/api/v1/intern/admin/students/",
+            {
+                "username": "bulk_intern_1",
+                "email": "bulk1@codexpetra.com",
+                "full_name": "Bulk Track Intern",
+                "password": "Password123!",
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(st_res.status_code, 201)
+        intern_id = st_res.json()["id"]
+
+        raw_schedule = "\n".join(
+            [
+                "Day\tAssigned task\tExpected output",
+                "01\tPortal audit + content structure\tExisting content audit",
+                "02\tCSE syllabus\tAll subjects, topics, subtopics",
+                "03\tEngineering Mathematics\tTopic-wise learning content",
+                "04\tDiscrete Mathematics\tComplete topic-wise content",
+                "05\tFinal QA + missing content\tComplete audit and corrections",
+            ]
+        )
+
+        create_res = self.client.post(
+            "/api/v1/intern/admin/projects/",
+            {
+                "name": "Content QA Track",
+                "raw_schedule": raw_schedule,
+                "assigned_intern_ids": [intern_id],
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(create_res.status_code, 201, create_res.content)
+        proj = create_res.json()["project"]
+        self.assertEqual(len(proj["daily_tasks"]), 5)
+        self.assertEqual(proj["duration_days"], 5)
+        self.assertEqual(proj["daily_tasks"][1]["expected_deliverables"], "All subjects, topics, subtopics")
+
+        # Bulk replace with 15 days via /tasks/bulk/
+        lines_15 = ["Day\tAssigned task\tExpected output"] + [
+            f"{i:02d}\tTask Day {i:02d}\tDeliverable {i:02d}" for i in range(1, 16)
+        ]
+        bulk_res = self.client.post(
+            f"/api/v1/intern/admin/projects/{proj['id']}/tasks/bulk/",
+            {
+                "raw_schedule": "\n".join(lines_15),
+                "replace_existing": True,
+                "update_duration": True,
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(bulk_res.status_code, 201, bulk_res.content)
+        self.assertEqual(bulk_res.json()["duration_days"], 15)
+        tasks_15 = bulk_res.json()["daily_tasks"]
+        self.assertEqual(len(tasks_15), 15)
+
+        # Student sees today's task (Day 01) + upcoming locked days on dashboard list
+        st_auth = self._login("bulk_intern_1", "Password123!")
+        st_headers = {"HTTP_AUTHORIZATION": f"Bearer {st_auth['access_token']}"}
+        list_res = self.client.get("/api/v1/intern/student/projects/", **st_headers).json()["projects"]
+        self.assertEqual(len(list_res), 1)
+        asn_id = list_res[0]["assignment_id"]
+        self.assertEqual(list_res[0]["current_day"]["day_number"], 1)
+        self.assertEqual(len(list_res[0]["upcoming_days"]), 14)
+        self.assertEqual(list_res[0]["upcoming_days"][0]["title"], "Task Day 02")
+        self.assertNotIn("instructions", list_res[0]["upcoming_days"][0])
+
+        # Admin unlocks Day 02 and Day 03, then explicitly session-locks Day 03 & coming days
+        day2_id = tasks_15[1]["id"]
+        day3_id = tasks_15[2]["id"]
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/intern/admin/projects/assignments/{asn_id}/tasks/{day2_id}/unlock/",
+                **admin_headers,
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/intern/admin/projects/assignments/{asn_id}/tasks/{day3_id}/unlock/",
+                **admin_headers,
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/intern/student/projects/{asn_id}/tasks/{day3_id}/", **st_headers
+            ).status_code,
+            200,
+        )
+
+        # Session-lock Day 03 individually
+        lock_res = self.client.post(
+            f"/api/v1/intern/admin/projects/assignments/{asn_id}/tasks/{day3_id}/lock/",
+            **admin_headers,
+        )
+        self.assertEqual(lock_res.status_code, 200)
+        self.assertFalse(lock_res.json()["is_unlocked"])
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/intern/student/projects/{asn_id}/tasks/{day3_id}/", **st_headers
+            ).status_code,
+            403,
+        )
+
+        # Lock all coming days after Day 01
+        lock_future_res = self.client.post(
+            f"/api/v1/intern/admin/projects/assignments/{asn_id}/lock-future/",
+            {"keep_until_day": 1},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(lock_future_res.status_code, 200)
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/intern/student/projects/{asn_id}/tasks/{day2_id}/", **st_headers
+            ).status_code,
+            403,
+        )

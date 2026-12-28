@@ -13,6 +13,7 @@ import {
   FolderKanban,
   Layers,
   Loader2,
+  Lock,
   Terminal,
   Trophy,
 } from "lucide-react";
@@ -306,6 +307,33 @@ function StudentDashboardContent() {
                           {proj.completed_days}/{proj.total_days} days approved ({proj.progress_percentage}%)
                         </span>
                       </div>
+
+                      {proj.upcoming_days && proj.upcoming_days.length > 0 && (
+                        <div className="pt-2 border-t border-stone-200 space-y-1.5">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                            Coming Days Schedule ({proj.upcoming_days.length} Session Locked)
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {proj.upcoming_days.slice(0, 4).map((up) => (
+                              <span
+                                key={up.task_id}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 border border-stone-200 text-[11px] text-zinc-700"
+                              >
+                                <Lock className="w-3 h-3 text-stone-500 shrink-0" />
+                                <span className="font-intern-mono font-bold">
+                                  Day {String(up.day_number).padStart(2, "0")}
+                                </span>
+                                <span className="truncate max-w-[150px]">{up.title}</span>
+                              </span>
+                            ))}
+                            {proj.upcoming_days.length > 4 && (
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-stone-50 border border-stone-200 text-[11px] font-semibold text-zinc-500">
+                                +{proj.upcoming_days.length - 4} more days
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

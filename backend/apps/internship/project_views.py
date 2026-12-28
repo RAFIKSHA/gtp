@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 
 from django.db import transaction
@@ -187,6 +188,110 @@ def _assignment_progress_metrics(assignment: ProjectAssignment) -> dict:
     }
 
 
+def _parse_schedule_text(raw_text: str) -> list[dict]:
+    """
+    Parses multi-line daily schedule tables pasted by admins (TSV, pipe-separated,
+    CSV, or '01  Task Title  Expected Output') into normalized task dicts.
+    """
+    if not raw_text or not isinstance(raw_text, str):
+        return []
+
+    parsed = []
+    auto_day = 1
+    for raw_line in raw_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        # Skip markdown separator rows (e.g., |---|---|---|)
+        if re.match(r"^[\|\-\s:]+$", line):
+            continue
+
+        if "\t" in line:
+            cols = [c.strip() for c in line.split("\t") if c.strip() != ""]
+        elif "|" in line:
+            cols = [c.strip() for c in line.strip("|").split("|")]
+        else:
+            # Try splitting "01   Task   Expected output" on 2+ spaces or comma
+            cols = [c.strip() for c in re.split(r"\s{2,}", line) if c.strip()]
+            if len(cols) < 2 and "," in line:
+                cols = [c.strip() for c in line.split(",")]
+
+        if not cols:
+            continue
+
+        # Skip header rows like "Day | Assigned task | Expected output"
+        first_lower = cols[0].lower().strip()
+        if first_lower in ("day", "day no", "day #", "sr", "sr no") or (
+            len(cols) >= 2 and "assigned task" in cols[1].lower()
+        ):
+            continue
+
+        day_match = re.match(r"^(?:day\s*)?0*(\d+)$", first_lower)
+        if day_match and len(cols) >= 2:
+            day_num = int(day_match.group(1))
+            title = cols[1].strip()
+            expected = cols[2].strip() if len(cols) >= 3 else ""
+            instructions = cols[3].strip() if len(cols) >= 4 else ""
+        else:
+            day_num = auto_day
+            title = cols[0].strip()
+            expected = cols[1].strip() if len(cols) >= 2 else ""
+            instructions = cols[2].strip() if len(cols) >= 3 else ""
+
+        if not title:
+            continue
+
+        if not instructions:
+            instructions = f"Complete Day {day_num:02d}: {title}."
+            if expected:
+                instructions += f"\n\nExpected Output:\n{expected}"
+
+        parsed.append(
+            {
+                "day_number": day_num,
+                "title": title[:255],
+                "expected_deliverables": expected,
+                "instructions": instructions,
+                "points_reward": 25,
+            }
+        )
+        auto_day = max(auto_day + 1, day_num + 1)
+
+    return parsed
+
+
+def _create_project_daily_tasks(project: InternProject, task_items: list[dict], default_start_day: int = 1):
+    created = []
+    next_day = default_start_day
+    for item in task_items:
+        if not isinstance(item, dict):
+            continue
+        t_title = (item.get("title") or "").strip()
+        if not t_title:
+            continue
+        t_deliverables = (item.get("expected_deliverables") or "").strip()
+        t_instructions = (item.get("instructions") or "").strip()
+        day_num = int(item.get("day_number") or next_day)
+        if not t_instructions:
+            t_instructions = f"Complete Day {day_num:02d}: {t_title}."
+            if t_deliverables:
+                t_instructions += f"\n\nExpected Output:\n{t_deliverables}"
+
+        task = ProjectDailyTask.objects.create(
+            project=project,
+            day_number=max(1, day_num),
+            title=t_title[:255],
+            instructions=t_instructions,
+            expected_deliverables=t_deliverables,
+            reference_links=_normalize_reference_links(item.get("reference_links")),
+            points_reward=max(0, int(item.get("points_reward") or 25)),
+        )
+        _sync_task_checklist(task, item.get("checklist_items"))
+        created.append(task)
+        next_day = max(next_day + 1, day_num + 1)
+    return created
+
+
 def _resequence_project_days(project: InternProject):
     tasks = list(project.daily_tasks.order_by("day_number", "created_at"))
     changed = []
@@ -272,7 +377,13 @@ def admin_projects_list_create(request):
         proj_status = "active"
 
     initial_tasks = request.data.get("daily_tasks") or []
+    raw_schedule = request.data.get("raw_schedule") or ""
+    if not initial_tasks and raw_schedule:
+        initial_tasks = _parse_schedule_text(str(raw_schedule))
     assigned_intern_ids = request.data.get("assigned_intern_ids") or []
+
+    if initial_tasks and "duration_days" not in request.data:
+        duration_days = len(initial_tasks)
 
     with transaction.atomic():
         project = InternProject.objects.create(
@@ -286,25 +397,8 @@ def admin_projects_list_create(request):
             created_by=request.intern_profile,
         )
 
-        if isinstance(initial_tasks, list):
-            for idx, item in enumerate(initial_tasks, start=1):
-                if not isinstance(item, dict):
-                    continue
-                t_title = (item.get("title") or "").strip()
-                t_instructions = (item.get("instructions") or "").strip()
-                if not t_title or not t_instructions:
-                    continue
-                day_num = int(item.get("day_number") or idx)
-                task = ProjectDailyTask.objects.create(
-                    project=project,
-                    day_number=day_num,
-                    title=t_title,
-                    instructions=t_instructions,
-                    expected_deliverables=(item.get("expected_deliverables") or "").strip(),
-                    reference_links=_normalize_reference_links(item.get("reference_links")),
-                    points_reward=max(0, int(item.get("points_reward") or 25)),
-                )
-                _sync_task_checklist(task, item.get("checklist_items"))
+        if isinstance(initial_tasks, list) and initial_tasks:
+            _create_project_daily_tasks(project, initial_tasks)
 
         if isinstance(assigned_intern_ids, list) and assigned_intern_ids:
             interns = InternProfile.objects.filter(id__in=assigned_intern_ids, role="student")
@@ -451,6 +545,59 @@ def admin_project_task_detail(request, task_id):
             _sync_task_checklist(task, request.data.get("checklist_items"))
 
     return Response({"task": ProjectDailyTaskAdminSerializer(task).data}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+def admin_project_tasks_bulk_create(request, project_id):
+    project = InternProject.objects.filter(id=project_id).first()
+    if not project:
+        return Response({"detail": "Project not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    raw_schedule = request.data.get("raw_schedule") or ""
+    items = request.data.get("daily_tasks")
+    if (not items or not isinstance(items, list)) and raw_schedule:
+        items = _parse_schedule_text(str(raw_schedule))
+
+    if not items or not isinstance(items, list):
+        return Response(
+            {"detail": "Provide a valid daily_tasks list or paste a daily schedule table."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    replace_existing = bool(request.data.get("replace_existing", False))
+    update_duration = bool(request.data.get("update_duration", True))
+
+    with transaction.atomic():
+        if replace_existing:
+            project.daily_tasks.all().delete()
+            start_day = 1
+        else:
+            last_task = project.daily_tasks.order_by("-day_number").first()
+            start_day = (last_task.day_number + 1) if last_task else 1
+
+        _create_project_daily_tasks(project, items, default_start_day=start_day)
+        _resequence_project_days(project)
+
+        if update_duration:
+            total_tasks = project.daily_tasks.count()
+            if total_tasks > 0:
+                project.duration_days = total_tasks
+                project.save(update_fields=["duration_days", "updated_at"])
+
+        for asn in project.assignments.all():
+            sync_assignment_progress(asn)
+
+    tasks_qs = project.daily_tasks.prefetch_related("checklist_items").order_by("day_number", "created_at")
+    return Response(
+        {
+            "detail": f"Saved {tasks_qs.count()} daily tasks on {project.name}.",
+            "daily_tasks": ProjectDailyTaskAdminSerializer(tasks_qs, many=True).data,
+            "duration_days": project.duration_days,
+        },
+        status=status.HTTP_201_CREATED,
+    )
 
 
 @api_view(["POST"])
@@ -691,6 +838,77 @@ def admin_assignment_unlock_task(request, assignment_id, task_id):
 @api_view(["POST"])
 @authentication_classes([InternshipJWTAuthentication])
 @permission_classes([IsInternAdmin])
+def admin_assignment_lock_task(request, assignment_id, task_id):
+    """Explicitly session-locks a daily task for an intern so it stays locked until admin unlocks it."""
+    assignment = ProjectAssignment.objects.select_related("project", "intern").filter(id=assignment_id).first()
+    if not assignment:
+        return Response({"detail": "Project assignment not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    sync_assignment_progress(assignment)
+    progress = ProjectTaskProgress.objects.select_related("task").filter(
+        assignment=assignment, task_id=task_id
+    ).first()
+    if not progress:
+        return Response({"detail": "Task not found on this project."}, status=status.HTTP_404_NOT_FOUND)
+
+    with transaction.atomic():
+        progress.is_unlocked = False
+        progress.status = "locked"
+        progress.unlocked_at = None
+        progress.unlocked_by = None
+        progress.save(update_fields=["is_unlocked", "status", "unlocked_at", "unlocked_by", "updated_at"])
+
+    return Response(
+        {
+            "detail": f"Day {progress.task.day_number:02d} session locked.",
+            "task_id": str(progress.task_id),
+            "day_number": progress.task.day_number,
+            "status": progress.status,
+            "is_unlocked": False,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+def admin_assignment_lock_future_tasks(request, assignment_id):
+    """Locks all coming days (after current/approved day or keep_until_day) for an assignment."""
+    assignment = ProjectAssignment.objects.select_related("project", "intern").filter(id=assignment_id).first()
+    if not assignment:
+        return Response({"detail": "Project assignment not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    try:
+        keep_until_day = int(request.data.get("keep_until_day") or 1)
+    except (TypeError, ValueError):
+        keep_until_day = 1
+
+    with transaction.atomic():
+        rows = sync_assignment_progress(assignment)
+        locked_count = 0
+        for row in rows:
+            if row.task.day_number > keep_until_day and row.status != "approved":
+                if row.is_unlocked or row.status != "locked":
+                    row.is_unlocked = False
+                    row.status = "locked"
+                    row.unlocked_at = None
+                    row.unlocked_by = None
+                    row.save(update_fields=["is_unlocked", "status", "unlocked_at", "unlocked_by", "updated_at"])
+                    locked_count += 1
+
+    return Response(
+        {
+            "detail": f"Session-locked {locked_count} coming daily tasks after Day {keep_until_day:02d}.",
+            "locked_count": locked_count,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
 def admin_assignment_reopen_task(request, assignment_id, task_id):
     assignment = ProjectAssignment.objects.select_related("project", "intern").filter(id=assignment_id).first()
     if not assignment:
@@ -913,7 +1131,21 @@ def student_projects_list(request):
     projects_out = []
     for asn in assignments:
         metrics = _assignment_progress_metrics(asn)
-        metrics.pop("_rows", None)
+        rows = metrics.pop("_rows", [])
+        current_day_num = metrics["current_day"]["day_number"] if metrics.get("current_day") else 0
+        upcoming_days = [
+            {
+                "task_id": str(row.task_id),
+                "day_number": row.task.day_number,
+                "title": row.task.title,
+                "points_reward": row.task.points_reward,
+                "is_unlocked": row.is_unlocked,
+                "status": row.status,
+                "unlocked_at": row.unlocked_at.isoformat() if (row.is_unlocked and row.unlocked_at) else None,
+            }
+            for row in rows
+            if (not row.is_unlocked) or (row.task.day_number > current_day_num)
+        ]
         projects_out.append(
             {
                 "assignment_id": str(asn.id),
@@ -928,6 +1160,7 @@ def student_projects_list(request):
                 if (asn.start_date or asn.project.start_date)
                 else None,
                 "duration_days": asn.project.duration_days,
+                "upcoming_days": upcoming_days,
                 **metrics,
             }
         )

@@ -306,6 +306,10 @@ class InternPointsTransaction(models.Model):
         ("step_approval", "Step Approval"),
         ("task_approval", "Daily Task Approval"),
         ("project_task_approval", "Project Daily Task Approval"),
+        ("daily_work_approval", "Daily Work Submission Approval"),
+        ("linkedin_approval", "LinkedIn Activity Approval"),
+        ("coding_problem_verified", "Coding Problem Verified"),
+        ("learning_module_completed", "Learning Module Completed"),
         ("manual_adjustment", "Admin Adjustment"),
     ]
 
@@ -369,12 +373,36 @@ class InternProject(models.Model):
         ("paused", "Paused"),
         ("archived", "Archived"),
     ]
+    DIFFICULTY_CHOICES = [
+        ("beginner", "Beginner"),
+        ("intermediate", "Intermediate"),
+        ("advanced", "Advanced"),
+    ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    stack = models.ForeignKey(
+        "TechnologyStack",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="projects",
+    )
     name = models.CharField(max_length=220)
     slug = models.SlugField(max_length=240, unique=True)
+    difficulty_level = models.CharField(
+        max_length=20, choices=DIFFICULTY_CHOICES, default="beginner", db_index=True
+    )
     description = models.TextField(blank=True, default="")
     objectives = models.TextField(blank=True, default="")
+    required_technologies = models.JSONField(default=list, blank=True)
+    functional_requirements = models.TextField(blank=True, default="")
+    features_to_implement = models.JSONField(default=list, blank=True)
+    expected_output = models.TextField(blank=True, default="")
+    reference_materials = models.JSONField(default=list, blank=True)
+    github_instructions = models.TextField(blank=True, default="")
+    submission_requirements = models.TextField(blank=True, default="")
+    evaluation_criteria = models.TextField(blank=True, default="")
+    is_template = models.BooleanField(default=True, db_index=True)
     start_date = models.DateField(null=True, blank=True)
     duration_days = models.PositiveIntegerField(default=15)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active", db_index=True)
@@ -460,7 +488,12 @@ class ProjectAssignment(models.Model):
     )
     assigned_date = models.DateField(default=timezone.localdate)
     start_date = models.DateField(null=True, blank=True)
+    due_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active", db_index=True)
+    github_repo_url = models.URLField(blank=True, default="")
+    live_url = models.URLField(blank=True, default="")
+    submission_notes = models.TextField(blank=True, default="")
+    submitted_final_at = models.DateTimeField(null=True, blank=True)
     assigned_by = models.ForeignKey(
         InternProfile,
         on_delete=models.SET_NULL,
@@ -590,3 +623,577 @@ class ProjectSubmissionAttachment(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+# -----------------------------------------------------------------------------
+# LMS & PERFORMANCE MANAGEMENT: STACKS, LEARNING LIBRARY, CODING BANK,
+# DAY-WISE PLANNER, LINKEDIN ACTIVITIES & DAILY SCREENSHOT SUBMISSIONS
+# -----------------------------------------------------------------------------
+class TechnologyStack(models.Model):
+    """Reusable technology stack (e.g., Python Development, Data Science, Web Development)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=160)
+    slug = models.SlugField(max_length=180, unique=True)
+    description = models.TextField(blank=True, default="")
+    icon = models.CharField(max_length=60, blank=True, default="layers")
+    order_index = models.PositiveIntegerField(default=1, db_index=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_tech_stacks",
+    )
+    updated_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_tech_stacks",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["order_index", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class StackCategory(models.Model):
+    """Hierarchical category / subcategory inside a TechnologyStack."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    stack = models.ForeignKey(
+        TechnologyStack,
+        on_delete=models.CASCADE,
+        related_name="categories",
+    )
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="subcategories",
+    )
+    name = models.CharField(max_length=180)
+    slug = models.SlugField(max_length=200)
+    description = models.TextField(blank=True, default="")
+    order_index = models.PositiveIntegerField(default=1, db_index=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["order_index", "name"]
+        unique_together = [("stack", "slug")]
+
+    def __str__(self):
+        return f"{self.stack.name} / {self.name}"
+
+
+class LearningModule(models.Model):
+    """Centralized reusable learning module linked to a stack/category and optional existing practice module."""
+
+    DIFFICULTY_CHOICES = [
+        ("beginner", "Beginner"),
+        ("intermediate", "Intermediate"),
+        ("advanced", "Advanced"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    stack = models.ForeignKey(
+        TechnologyStack,
+        on_delete=models.CASCADE,
+        related_name="learning_modules",
+    )
+    category = models.ForeignKey(
+        StackCategory,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="learning_modules",
+    )
+    title = models.CharField(max_length=220)
+    slug = models.SlugField(max_length=240, unique=True)
+    description = models.TextField(blank=True, default="")
+    learning_objectives = models.JSONField(default=list, blank=True)
+    video_url = models.URLField(blank=True, default="")
+    text_explanation = models.TextField(blank=True, default="")
+    code_examples = models.JSONField(default=list, blank=True)
+    notes = models.TextField(blank=True, default="")
+    downloadable_resources = models.JSONField(default=list, blank=True)
+    practice_questions = models.JSONField(default=list, blank=True)
+    coding_exercises = models.JSONField(default=list, blank=True)
+    estimated_minutes = models.PositiveIntegerField(default=45)
+    difficulty_level = models.CharField(
+        max_length=20, choices=DIFFICULTY_CHOICES, default="beginner", db_index=True
+    )
+    linked_practice_module = models.ForeignKey(
+        InternModule,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="linked_learning_modules",
+    )
+    linked_practice_chapter = models.ForeignKey(
+        InternChapter,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="linked_learning_modules",
+    )
+    order_index = models.PositiveIntegerField(default=1, db_index=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_learning_modules",
+    )
+    updated_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_learning_modules",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["order_index", "title"]
+
+    def __str__(self):
+        return self.title
+
+
+class CodingProblem(models.Model):
+    """Reusable coding problem in the Daily Coding Problem Bank."""
+
+    DIFFICULTY_CHOICES = [
+        ("easy", "Easy"),
+        ("medium", "Medium"),
+        ("hard", "Hard"),
+    ]
+    SKILL_LEVEL_CHOICES = [
+        ("beginner", "Beginner"),
+        ("intermediate", "Intermediate"),
+        ("advanced", "Advanced"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    stack = models.ForeignKey(
+        TechnologyStack,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="coding_problems",
+    )
+    language = models.CharField(max_length=60, default="Python", db_index=True)
+    topic = models.CharField(max_length=120, default="Fundamentals", db_index=True)
+    title = models.CharField(max_length=220)
+    slug = models.SlugField(max_length=240, unique=True)
+    problem_statement = models.TextField()
+    input_description = models.TextField(blank=True, default="")
+    output_description = models.TextField(blank=True, default="")
+    constraints = models.TextField(blank=True, default="")
+    sample_input = models.TextField(blank=True, default="")
+    sample_output = models.TextField(blank=True, default="")
+    explanation = models.TextField(blank=True, default="")
+    expected_solution_requirements = models.TextField(blank=True, default="")
+    difficulty_level = models.CharField(
+        max_length=20, choices=DIFFICULTY_CHOICES, default="easy", db_index=True
+    )
+    skill_level = models.CharField(
+        max_length=20, choices=SKILL_LEVEL_CHOICES, default="beginner", db_index=True
+    )
+    points_reward = models.PositiveIntegerField(default=10)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_coding_problems",
+    )
+    updated_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_coding_problems",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"[{self.language} · {self.difficulty_level}] {self.title}"
+
+
+class DailyProblemSet(models.Model):
+    """Named reusable bundle of coding problems (e.g., Day 03 – Python Coding Problems)."""
+
+    SKILL_LEVEL_CHOICES = [
+        ("beginner", "Beginner"),
+        ("intermediate", "Intermediate"),
+        ("advanced", "Advanced"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    title = models.CharField(max_length=200)
+    stack = models.ForeignKey(
+        TechnologyStack,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="problem_sets",
+    )
+    skill_level = models.CharField(max_length=20, choices=SKILL_LEVEL_CHOICES, default="beginner")
+    description = models.TextField(blank=True, default="")
+    problems = models.ManyToManyField(CodingProblem, blank=True, related_name="problem_sets")
+    created_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_problem_sets",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class StudentStackAssignment(models.Model):
+    """Individual student's technology stack enrollment, skill level, start date and duration."""
+
+    SKILL_LEVEL_CHOICES = [
+        ("beginner", "Beginner"),
+        ("intermediate", "Intermediate"),
+        ("advanced", "Advanced"),
+    ]
+    STATUS_CHOICES = [
+        ("active", "Active"),
+        ("paused", "Paused"),
+        ("completed", "Completed"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    intern = models.OneToOneField(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="stack_assignment",
+    )
+    stack = models.ForeignKey(
+        TechnologyStack,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="student_assignments",
+    )
+    skill_level = models.CharField(max_length=20, choices=SKILL_LEVEL_CHOICES, default="beginner")
+    start_date = models.DateField(default=timezone.localdate)
+    duration_days = models.PositiveIntegerField(default=30)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="active")
+    assigned_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="issued_stack_assignments",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class StudentLearningAssignment(models.Model):
+    """Assigns a LearningModule to an individual student with optional deadline/day."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    intern = models.ForeignKey(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="learning_assignments",
+    )
+    learning_module = models.ForeignKey(
+        LearningModule,
+        on_delete=models.CASCADE,
+        related_name="student_assignments",
+    )
+    due_date = models.DateField(null=True, blank=True)
+    day_number = models.PositiveIntegerField(null=True, blank=True)
+    assigned_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="issued_learning_assignments",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("intern", "learning_module")]
+        ordering = ["day_number", "created_at"]
+
+
+class LearningModuleProgress(models.Model):
+    """Independent per-student completion tracking for a LearningModule."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    intern = models.ForeignKey(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="learning_progress",
+    )
+    learning_module = models.ForeignKey(
+        LearningModule,
+        on_delete=models.CASCADE,
+        related_name="student_progress",
+    )
+    is_opened = models.BooleanField(default=False)
+    opened_at = models.DateTimeField(null=True, blank=True)
+    learning_completed = models.BooleanField(default=False)
+    practice_completed = models.BooleanField(default=False)
+    quiz_score = models.IntegerField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("intern", "learning_module")]
+
+
+class DailyScheduleDay(models.Model):
+    """Day-wise personalized internship schedule record for an individual student."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    intern = models.ForeignKey(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="daily_schedule_days",
+    )
+    day_number = models.PositiveIntegerField(db_index=True)
+    scheduled_date = models.DateField(null=True, blank=True, db_index=True)
+    title = models.CharField(max_length=220, blank=True, default="")
+    learning_modules = models.ManyToManyField(
+        LearningModule,
+        blank=True,
+        related_name="scheduled_days",
+    )
+    linked_practice_chapter = models.ForeignKey(
+        InternChapter,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="scheduled_days",
+    )
+    coding_problems = models.ManyToManyField(
+        CodingProblem,
+        blank=True,
+        related_name="scheduled_days",
+    )
+    project_assignment = models.ForeignKey(
+        ProjectAssignment,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="scheduled_days",
+    )
+    project_task = models.ForeignKey(
+        ProjectDailyTask,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="scheduled_days",
+    )
+    custom_task_title = models.CharField(max_length=220, blank=True, default="")
+    custom_task_instructions = models.TextField(blank=True, default="")
+    linkedin_required = models.BooleanField(default=False)
+    linkedin_prompt = models.TextField(
+        blank=True,
+        default="Share today's key technical takeaway on LinkedIn and attach the post URL.",
+    )
+    screenshot_required = models.BooleanField(default=True)
+    requires_approval = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    deadline_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_schedule_days",
+    )
+    updated_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_schedule_days",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("intern", "day_number")]
+        ordering = ["day_number"]
+
+
+class StudentProblemProgress(models.Model):
+    """Per-student coding problem assignment with separate self-declared and admin-verified flags."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    intern = models.ForeignKey(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="coding_problem_progress",
+    )
+    problem = models.ForeignKey(
+        CodingProblem,
+        on_delete=models.CASCADE,
+        related_name="student_progress",
+    )
+    day_number = models.PositiveIntegerField(null=True, blank=True, db_index=True)
+    due_date = models.DateField(null=True, blank=True)
+    is_self_solved = models.BooleanField(default=False, db_index=True)
+    self_solved_at = models.DateTimeField(null=True, blank=True)
+    solution_notes = models.TextField(blank=True, default="")
+    solution_url = models.URLField(blank=True, default="")
+    is_admin_verified = models.BooleanField(default=False, db_index=True)
+    verified_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="verified_coding_problems",
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    admin_feedback = models.TextField(blank=True, default="")
+    points_awarded = models.IntegerField(default=0)
+    assigned_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_coding_problems",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("intern", "problem")]
+        ordering = ["day_number", "-created_at"]
+
+
+class LinkedInActivitySubmission(models.Model):
+    """Day-wise LinkedIn learning share records with admin verification workflow."""
+
+    STATUS_CHOICES = [
+        ("pending_review", "Pending Review"),
+        ("under_review", "Under Review"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("resubmission_required", "Resubmission Required"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    intern = models.ForeignKey(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="linkedin_submissions",
+    )
+    schedule_day = models.ForeignKey(
+        DailyScheduleDay,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="linkedin_submissions",
+    )
+    day_number = models.PositiveIntegerField(default=1, db_index=True)
+    learning_summary = models.TextField()
+    post_url = models.URLField(max_length=500)
+    additional_notes = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=30, choices=STATUS_CHOICES, default="pending_review", db_index=True
+    )
+    admin_feedback = models.TextField(blank=True, default="")
+    points_awarded = models.IntegerField(default=0)
+    reviewed_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_linkedin_submissions",
+    )
+    submitted_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+
+
+class DailyWorkSubmission(models.Model):
+    """End-of-day evidence screenshot submission tied to student + internship day (never overwrites history)."""
+
+    STATUS_CHOICES = [
+        ("pending_review", "Pending Review"),
+        ("under_review", "Under Review"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("resubmission_required", "Resubmission Required"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    intern = models.ForeignKey(
+        InternProfile,
+        on_delete=models.CASCADE,
+        related_name="daily_work_submissions",
+    )
+    schedule_day = models.ForeignKey(
+        DailyScheduleDay,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="work_submissions",
+    )
+    day_number = models.PositiveIntegerField(default=1, db_index=True)
+    learning_summary = models.TextField()
+    problems_solved_count = models.PositiveIntegerField(default=0)
+    problems_assigned_count = models.PositiveIntegerField(default=0)
+    project_work_summary = models.TextField(blank=True, default="")
+    linkedin_url = models.URLField(max_length=500, blank=True, default="")
+    screenshot_asset = models.ForeignKey(
+        InternMediaAsset,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="daily_work_submissions",
+    )
+    screenshot_url = models.CharField(max_length=500)
+    additional_remarks = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=30, choices=STATUS_CHOICES, default="pending_review", db_index=True
+    )
+    admin_feedback = models.TextField(blank=True, default="")
+    points_awarded = models.IntegerField(default=0)
+    reviewed_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_daily_work_submissions",
+    )
+    submitted_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]

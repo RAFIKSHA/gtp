@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.internship import project_views, views
+from apps.internship import lms_views, project_views, views
 
 urlpatterns = [
     # Auth
@@ -68,4 +68,45 @@ urlpatterns = [
     path("student/projects/<uuid:assignment_id>/tasks/<uuid:task_id>/", project_views.student_project_task_detail, name="intern-student-project-task-detail"),
     path("student/projects/<uuid:assignment_id>/tasks/<uuid:task_id>/checklist/", project_views.student_project_task_checklist, name="intern-student-project-task-checklist"),
     path("student/projects/<uuid:assignment_id>/tasks/<uuid:task_id>/submit/", project_views.student_project_task_submit, name="intern-student-project-task-submit"),
+    path("student/projects/<uuid:assignment_id>/repo-submit/", lms_views.student_project_repo_submit, name="intern-student-project-repo-submit"),
+
+    # LMS Ecosystem - Admin
+    path("admin/lms/overview/", lms_views.admin_lms_overview, name="intern-admin-lms-overview"),
+    path("admin/stacks/", lms_views.admin_stacks_list_create, name="intern-admin-stacks"),
+    path("admin/stacks/<uuid:stack_id>/", lms_views.admin_stack_detail, name="intern-admin-stack-detail"),
+    path("admin/stacks/<uuid:stack_id>/categories/", lms_views.admin_stack_category_create, name="intern-admin-stack-category-create"),
+    path("admin/categories/<uuid:category_id>/", lms_views.admin_stack_category_detail, name="intern-admin-category-detail"),
+    path("admin/learning-modules/", lms_views.admin_learning_modules_list_create, name="intern-admin-learning-modules"),
+    path("admin/learning-modules/<uuid:module_id>/", lms_views.admin_learning_module_detail, name="intern-admin-learning-module-detail"),
+    path("admin/practice-modules-index/", lms_views.admin_practice_modules_index, name="intern-admin-practice-modules-index"),
+    path("admin/projects/<uuid:project_id>/duplicate/", lms_views.admin_project_duplicate, name="intern-admin-project-duplicate"),
+    path("admin/coding-problems/", lms_views.admin_coding_problems_list_create, name="intern-admin-coding-problems"),
+    path("admin/coding-problems/<uuid:problem_id>/", lms_views.admin_coding_problem_detail, name="intern-admin-coding-problem-detail"),
+    path("admin/problem-sets/", lms_views.admin_problem_sets_list_create, name="intern-admin-problem-sets"),
+    path("admin/problem-sets/<uuid:set_id>/", lms_views.admin_problem_set_detail, name="intern-admin-problem-set-detail"),
+    path("admin/coding-problems/assign/", lms_views.admin_assign_problems_bulk, name="intern-admin-coding-problems-assign"),
+    path("admin/coding-problems/progress/<uuid:progress_id>/verify/", lms_views.admin_verify_problem_progress, name="intern-admin-coding-problem-verify"),
+    path("admin/students/<uuid:intern_id>/workspace/", lms_views.admin_student_workspace, name="intern-admin-student-workspace"),
+    path("admin/students/<uuid:intern_id>/stack/", lms_views.admin_student_stack_update, name="intern-admin-student-stack"),
+    path("admin/students/<uuid:intern_id>/assign-learning/", lms_views.admin_student_assign_learning, name="intern-admin-student-assign-learning"),
+    path("admin/students/<uuid:intern_id>/schedule/copy/", lms_views.admin_student_schedule_copy, name="intern-admin-student-schedule-copy"),
+    path("admin/students/<uuid:intern_id>/schedule/<int:day_number>/", lms_views.admin_student_schedule_day_upsert, name="intern-admin-student-schedule-day"),
+    path("admin/daily-submissions/", lms_views.admin_daily_submissions_list, name="intern-admin-daily-submissions"),
+    path("admin/daily-submissions/<uuid:submission_id>/review/", lms_views.admin_review_daily_submission, name="intern-admin-daily-submission-review"),
+    path("admin/linkedin-submissions/", lms_views.admin_linkedin_submissions_list, name="intern-admin-linkedin-submissions"),
+    path("admin/linkedin-submissions/<uuid:submission_id>/review/", lms_views.admin_review_linkedin_submission, name="intern-admin-linkedin-submission-review"),
+    path("admin/performance-reports/", lms_views.admin_performance_reports, name="intern-admin-performance-reports"),
+
+    # LMS Ecosystem - Student
+    path("student/lms/dashboard/", lms_views.student_lms_dashboard, name="intern-student-lms-dashboard"),
+    path("student/today/", lms_views.student_today_tasks, name="intern-student-today"),
+    path("student/upcoming/", lms_views.student_upcoming_tasks, name="intern-student-upcoming"),
+    path("student/my-learning/", lms_views.student_my_learning, name="intern-student-my-learning"),
+    path("student/my-learning/<uuid:module_id>/open/", lms_views.student_learning_module_open, name="intern-student-learning-open"),
+    path("student/my-learning/<uuid:module_id>/complete/", lms_views.student_learning_module_complete, name="intern-student-learning-complete"),
+    path("student/coding-problems/", lms_views.student_coding_problems, name="intern-student-coding-problems"),
+    path("student/coding-problems/<uuid:progress_id>/toggle-solved/", lms_views.student_coding_problem_toggle_solved, name="intern-student-coding-toggle-solved"),
+    path("student/linkedin/", lms_views.student_linkedin_activities, name="intern-student-linkedin"),
+    path("student/daily-submissions/", lms_views.student_daily_submissions, name="intern-student-daily-submissions"),
+    path("student/performance/", lms_views.student_performance_summary, name="intern-student-performance"),
 ]

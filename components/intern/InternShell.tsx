@@ -6,14 +6,20 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
+  CalendarClock,
+  CalendarDays,
   CheckSquare,
+  Code2,
+  FolderKanban,
   LayoutDashboard,
   Loader2,
   LogOut,
   Maximize2,
   Minimize2,
   Shield,
+  Terminal,
   Trophy,
+  UploadCloud,
 } from "lucide-react";
 import { useFullscreen } from "@/components/ui/FullscreenButton";
 import { getInternSession, logoutIntern } from "@/lib/intern/api";
@@ -84,8 +90,13 @@ export function InternShell({
 
   const studentLinks = [
     { label: "Dashboard", href: "/intern/dashboard", icon: LayoutDashboard },
-    { label: "Practice", href: "/intern/practice", icon: BookOpen },
-    { label: "Daily Tasks", href: "/intern/tasks", icon: CheckSquare },
+    { label: "Today", href: "/intern/today", icon: CalendarDays },
+    { label: "Learning", href: "/intern/learning", icon: BookOpen },
+    { label: "Problems", href: "/intern/problems", icon: Code2 },
+    { label: "Projects", href: "/intern/tasks", icon: FolderKanban },
+    { label: "Upcoming", href: "/intern/upcoming", icon: CalendarClock },
+    { label: "Submit", href: "/intern/submissions", icon: UploadCloud },
+    { label: "Practice", href: "/intern/practice", icon: Terminal },
     { label: "Leaderboard", href: "/intern/leaderboard", icon: Trophy },
   ];
 
@@ -125,7 +136,7 @@ export function InternShell({
           </Link>
 
           {/* Center Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-0.5 overflow-x-auto">
             {navLinks.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -133,7 +144,7 @@ export function InternShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? "bg-[#6D28D9] text-white shadow-sm"
                       : "text-zinc-300 hover:text-white hover:bg-white/10"
@@ -193,9 +204,9 @@ export function InternShell({
           </div>
         </div>
 
-        {/* Mobile Nav Strip */}
+        {/* Compact Nav Strip (< xl) */}
         {user.role === "student" && (
-          <div className="md:hidden border-t border-zinc-800 px-3 py-1.5 flex items-center gap-1 overflow-x-auto">
+          <div className="xl:hidden border-t border-zinc-800 px-3 py-1.5 flex items-center gap-1 overflow-x-auto">
             {navLinks.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;

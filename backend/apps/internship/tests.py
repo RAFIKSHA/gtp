@@ -685,3 +685,302 @@ class ProjectDailyTaskWorkflowTests(TestCase):
             ).status_code,
             403,
         )
+
+
+class LmsEcosystemEndToEndTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def _login(self, identifier: str, password: str) -> dict:
+        res = self.client.post(
+            "/api/v1/intern/auth/login/",
+            {"identifier": identifier, "password": password},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        return res.json()
+
+    def test_complete_lms_stack_learning_problems_planner_and_reviews(self):
+        admin_auth = self._login("intern_admin", "CodexPetra@2026")
+        admin_headers = {"HTTP_AUTHORIZATION": f"Bearer {admin_auth['access_token']}"}
+
+        # Create 2 students
+        s1 = self.client.post(
+            "/api/v1/intern/admin/students/",
+            {
+                "username": "lms_rahul",
+                "email": "rahul@codexpetra.com",
+                "full_name": "Rahul Verma",
+                "password": "Password123!",
+                "batch": "Batch Alpha",
+            },
+            format="json",
+            **admin_headers,
+        ).json()
+        s2 = self.client.post(
+            "/api/v1/intern/admin/students/",
+            {
+                "username": "lms_priya",
+                "email": "priya@codexpetra.com",
+                "full_name": "Priya Nair",
+                "password": "Password123!",
+                "batch": "Batch Alpha",
+            },
+            format="json",
+            **admin_headers,
+        ).json()
+
+        # 1. Create Technology Stack + Categories
+        st_res = self.client.post(
+            "/api/v1/intern/admin/stacks/",
+            {
+                "name": "Python Development",
+                "description": "Backend engineering with Python, Flask, and SQL.",
+                "categories": ["Python Fundamentals", "Flask Development"],
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(st_res.status_code, 201, st_res.content)
+        stack_id = st_res.json()["stack"]["id"]
+        cat_id = st_res.json()["stack"]["categories"][1]["id"]
+
+        # 2. Link an existing InternModule Practice Module into Learning Library
+        practice_mod = InternModule.objects.first()
+        lm_res = self.client.post(
+            "/api/v1/intern/admin/learning-modules/",
+            {
+                "stack": stack_id,
+                "category": cat_id,
+                "title": "Flask Routing & Blueprints",
+                "description": "URL mapping and dynamic route parameters.",
+                "difficulty_level": "intermediate",
+                "estimated_minutes": 60,
+                "linked_practice_module": str(practice_mod.id) if practice_mod else None,
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(lm_res.status_code, 201, lm_res.content)
+        lm_id = lm_res.json()["module"]["id"]
+
+        # 3. Create Coding Problem + Problem Set
+        prob_res = self.client.post(
+            "/api/v1/intern/admin/coding-problems/",
+            {
+                "stack": stack_id,
+                "language": "Python",
+                "topic": "Strings",
+                "title": "Reverse a String",
+                "problem_statement": "Given string s, output s reversed.",
+                "difficulty_level": "easy",
+                "skill_level": "beginner",
+                "points_reward": 15,
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(prob_res.status_code, 201, prob_res.content)
+        prob_id = prob_res.json()["problem"]["id"]
+
+        # 4. Create Project Template & Duplicate it
+        proj_res = self.client.post(
+            "/api/v1/intern/admin/projects/",
+            {
+                "stack": stack_id,
+                "name": "Flask Student Management System",
+                "difficulty_level": "intermediate",
+                "description": "Manage student records with CRUD & Auth.",
+                "duration_days": 10,
+                "daily_tasks": [
+                    {"day_number": 1, "title": "Environment & App Setup", "instructions": "Init Flask app"},
+                    {"day_number": 2, "title": "Routing & Templates", "instructions": "Add routes"},
+                ],
+                "assigned_intern_ids": [s1["id"]],
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(proj_res.status_code, 201, proj_res.content)
+        proj_id = proj_res.json()["project"]["id"]
+        dup_res = self.client.post(
+            f"/api/v1/intern/admin/projects/{proj_id}/duplicate/",
+            {},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(dup_res.status_code, 201)
+
+        # 5. Admin sets Stack, Skill, 20-Day Calendar & Day 01 schedule for Rahul
+        from django.utils import timezone
+
+        today_iso = timezone.localdate().isoformat()
+        stack_set_res = self.client.patch(
+            f"/api/v1/intern/admin/students/{s1['id']}/stack/",
+            {
+                "stack": stack_id,
+                "skill_level": "intermediate",
+                "start_date": today_iso,
+                "duration_days": 20,
+                "scaffold_days": True,
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(stack_set_res.status_code, 200)
+
+        ws_res = self.client.get(
+            f"/api/v1/intern/admin/students/{s1['id']}/workspace/", **admin_headers
+        ).json()
+        asn_id = ws_res["project_assignments"][0]["assignment_id"]
+        task1_id = proj_res.json()["project"]["daily_tasks"][0]["id"]
+
+        day_set_res = self.client.put(
+            f"/api/v1/intern/admin/students/{s1['id']}/schedule/1/",
+            {
+                "title": "Flask Routing & Environment",
+                "learning_module_ids": [lm_id],
+                "coding_problem_ids": [prob_id],
+                "project_assignment_id": asn_id,
+                "project_task_id": task1_id,
+                "linkedin_required": True,
+                "screenshot_required": True,
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(day_set_res.status_code, 200, day_set_res.content)
+
+        # Copy schedule to Priya independently
+        copy_res = self.client.post(
+            f"/api/v1/intern/admin/students/{s1['id']}/schedule/copy/",
+            {"target_intern_ids": [s2["id"]]},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(copy_res.status_code, 200)
+
+        # 6. Student Rahul logs in and accesses Today's Tasks
+        r_auth = self._login("lms_rahul", "Password123!")
+        r_headers = {"HTTP_AUTHORIZATION": f"Bearer {r_auth['access_token']}"}
+
+        today_res = self.client.get("/api/v1/intern/student/today/", **r_headers)
+        self.assertEqual(today_res.status_code, 200)
+        self.assertEqual(today_res.json()["viewing_day"], 1)
+        self.assertEqual(len(today_res.json()["schedule"]["learning_modules"]), 1)
+        self.assertEqual(len(today_res.json()["schedule"]["coding_problems"]), 1)
+        prob_prog_id = today_res.json()["schedule"]["coding_problems"][0]["progress_id"]
+
+        # Future day blocked via ?day=2 while student is on Day 01
+        self.assertEqual(
+            self.client.get("/api/v1/intern/student/today/?day=2", **r_headers).status_code,
+            403,
+        )
+        upcoming_res = self.client.get("/api/v1/intern/student/upcoming/", **r_headers)
+        self.assertEqual(upcoming_res.status_code, 200)
+        self.assertEqual(len(upcoming_res.json()["upcoming_days"]), 19)
+
+        # Opening a Learning Module does NOT auto-complete it
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/intern/student/my-learning/{lm_id}/open/", **r_headers
+            ).json()["progress"]["learning_completed"],
+            False,
+        )
+
+        # Mark Coding Problem as Solved (student CANNOT set is_admin_verified)
+        toggle_res = self.client.post(
+            f"/api/v1/intern/student/coding-problems/{prob_prog_id}/toggle-solved/",
+            {"is_self_solved": True, "is_admin_verified": True, "solution_notes": "Used slicing."},
+            format="json",
+            **r_headers,
+        )
+        self.assertEqual(toggle_res.status_code, 200)
+        self.assertTrue(toggle_res.json()["problem_progress"]["is_self_solved"])
+        self.assertFalse(toggle_res.json()["problem_progress"]["is_admin_verified"])
+
+        # Submit LinkedIn Activity
+        li_res = self.client.post(
+            "/api/v1/intern/student/linkedin/",
+            {
+                "day_number": 1,
+                "learning_summary": "Learned Flask routing and blueprints.",
+                "post_url": "https://www.linkedin.com/posts/rahul-flask-day1",
+            },
+            format="json",
+            **r_headers,
+        )
+        self.assertEqual(li_res.status_code, 201)
+        li_id = li_res.json()["submission"]["id"]
+
+        # Upload Daily Work Screenshot Submission
+        daily_res = self.client.post(
+            "/api/v1/intern/student/daily-submissions/",
+            {
+                "day_number": 1,
+                "learning_summary": "Completed Flask Routing + Reverse a String.",
+                "problems_solved_count": 1,
+                "problems_assigned_count": 1,
+                "project_work_summary": "Initialized project app.",
+                "linkedin_url": "https://www.linkedin.com/posts/rahul-flask-day1",
+                "screenshot": SimpleUploadedFile("day1.png", PNG_1X1, content_type="image/png"),
+            },
+            **r_headers,
+        )
+        self.assertEqual(daily_res.status_code, 201, daily_res.content)
+        daily_sub_id = daily_res.json()["submission"]["id"]
+
+        # Duplicate Day 01 submission blocked while pending
+        dup_daily = self.client.post(
+            "/api/v1/intern/student/daily-submissions/",
+            {
+                "day_number": 1,
+                "learning_summary": "Duplicate",
+                "screenshot": SimpleUploadedFile("dup.png", PNG_1X1, content_type="image/png"),
+            },
+            **r_headers,
+        )
+        self.assertEqual(dup_daily.status_code, 400)
+
+        # 7. Admin verifies coding problem, approves LinkedIn & approves Daily Screenshot
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/intern/admin/coding-problems/progress/{prob_prog_id}/verify/",
+                {"is_admin_verified": True, "points_awarded": 15},
+                format="json",
+                **admin_headers,
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/intern/admin/linkedin-submissions/{li_id}/review/",
+                {"action": "approve", "points_awarded": 15, "admin_feedback": "Great post!"},
+                format="json",
+                **admin_headers,
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/intern/admin/daily-submissions/{daily_sub_id}/review/",
+                {"action": "approve", "points_awarded": 20, "admin_feedback": "Clean daily evidence."},
+                format="json",
+                **admin_headers,
+            ).status_code,
+            200,
+        )
+
+        # Total points = 15 + 15 + 20 = 50
+        self.assertEqual(
+            self.client.get("/api/v1/intern/auth/me/", **r_headers).json()["total_points"],
+            50,
+        )
+
+        # Admin LMS Overview & Reports work cleanly
+        ov = self.client.get("/api/v1/intern/admin/lms/overview/", **admin_headers)
+        self.assertEqual(ov.status_code, 200)
+        self.assertEqual(ov.json()["metrics"]["total_stacks"], 1)
+        rep = self.client.get("/api/v1/intern/admin/performance-reports/", **admin_headers)
+        self.assertEqual(rep.status_code, 200)
+        self.assertGreaterEqual(len(rep.json()["reports"]), 2)

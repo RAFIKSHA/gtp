@@ -25,6 +25,7 @@ from apps.internship.models import (
     ProjectTaskChecklist,
     ProjectTaskProgress,
     ProjectTaskSubmission,
+    TechnologyStack,
 )
 from apps.internship.permissions import IsInternAdmin, IsInternStudent
 from apps.internship.project_serializers import (
@@ -385,12 +386,29 @@ def admin_projects_list_create(request):
     if initial_tasks and "duration_days" not in request.data:
         duration_days = len(initial_tasks)
 
+    stack_id = request.data.get("stack") or None
+    stack = TechnologyStack.objects.filter(id=stack_id).first() if stack_id else None
+    difficulty_level = (request.data.get("difficulty_level") or "beginner").strip().lower()
+    if difficulty_level not in ("beginner", "intermediate", "advanced"):
+        difficulty_level = "beginner"
+
     with transaction.atomic():
         project = InternProject.objects.create(
+            stack=stack,
             name=name,
             slug=_unique_project_slug(name),
+            difficulty_level=difficulty_level,
             description=description,
             objectives=objectives,
+            required_technologies=request.data.get("required_technologies") or [],
+            functional_requirements=(request.data.get("functional_requirements") or "").strip(),
+            features_to_implement=request.data.get("features_to_implement") or [],
+            expected_output=(request.data.get("expected_output") or "").strip(),
+            reference_materials=request.data.get("reference_materials") or [],
+            github_instructions=(request.data.get("github_instructions") or "").strip(),
+            submission_requirements=(request.data.get("submission_requirements") or "").strip(),
+            evaluation_criteria=(request.data.get("evaluation_criteria") or "").strip(),
+            is_template=bool(request.data.get("is_template", True)),
             start_date=start_date,
             duration_days=duration_days,
             status=proj_status,
@@ -440,9 +458,30 @@ def admin_project_detail(request, project_id):
         project.delete()
         return Response({"detail": "Project deleted."}, status=status.HTTP_200_OK)
 
-    for field in ("name", "description", "objectives"):
+    for field in (
+        "name",
+        "description",
+        "objectives",
+        "functional_requirements",
+        "expected_output",
+        "github_instructions",
+        "submission_requirements",
+        "evaluation_criteria",
+    ):
         if field in request.data:
             setattr(project, field, (request.data.get(field) or "").strip())
+    for json_field in ("required_technologies", "features_to_implement", "reference_materials"):
+        if json_field in request.data and isinstance(request.data[json_field], list):
+            setattr(project, json_field, request.data[json_field])
+    if "stack" in request.data:
+        sid = request.data.get("stack")
+        project.stack = TechnologyStack.objects.filter(id=sid).first() if sid else None
+    if "difficulty_level" in request.data:
+        dl = (request.data.get("difficulty_level") or "").strip().lower()
+        if dl in ("beginner", "intermediate", "advanced"):
+            project.difficulty_level = dl
+    if "is_template" in request.data:
+        project.is_template = bool(request.data["is_template"])
     if "start_date" in request.data:
         sd = request.data.get("start_date")
         project.start_date = sd if sd else None
@@ -1226,8 +1265,21 @@ def student_project_detail(request, assignment_id):
                 "assignment_id": str(assignment.id),
                 "project_id": str(assignment.project_id),
                 "name": assignment.project.name,
+                "difficulty_level": assignment.project.difficulty_level,
                 "description": assignment.project.description,
                 "objectives": assignment.project.objectives,
+                "required_technologies": assignment.project.required_technologies or [],
+                "functional_requirements": assignment.project.functional_requirements,
+                "features_to_implement": assignment.project.features_to_implement or [],
+                "expected_output": assignment.project.expected_output,
+                "reference_materials": assignment.project.reference_materials or [],
+                "github_instructions": assignment.project.github_instructions,
+                "submission_requirements": assignment.project.submission_requirements,
+                "evaluation_criteria": assignment.project.evaluation_criteria,
+                "github_repo_url": assignment.github_repo_url,
+                "live_url": assignment.live_url,
+                "submission_notes": assignment.submission_notes,
+                "submitted_final_at": assignment.submitted_final_at.isoformat() if assignment.submitted_final_at else None,
                 "project_status": assignment.project.status,
                 "assignment_status": assignment.status,
                 "assigned_date": assignment.assigned_date.isoformat() if assignment.assigned_date else None,

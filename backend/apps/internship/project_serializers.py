@@ -83,15 +83,28 @@ class ProjectTaskSubmissionSerializer(serializers.ModelSerializer):
 
 class InternProjectSerializer(serializers.ModelSerializer):
     daily_tasks = ProjectDailyTaskAdminSerializer(many=True, read_only=True)
+    stack_name = serializers.CharField(source="stack.name", read_only=True, default=None)
 
     class Meta:
         model = InternProject
         fields = [
             "id",
+            "stack",
+            "stack_name",
             "name",
             "slug",
+            "difficulty_level",
             "description",
             "objectives",
+            "required_technologies",
+            "functional_requirements",
+            "features_to_implement",
+            "expected_output",
+            "reference_materials",
+            "github_instructions",
+            "submission_requirements",
+            "evaluation_criteria",
+            "is_template",
             "start_date",
             "duration_days",
             "status",
@@ -119,7 +132,12 @@ class ProjectAssignmentSummarySerializer(serializers.ModelSerializer):
             "intern_email",
             "assigned_date",
             "start_date",
+            "due_date",
             "status",
+            "github_repo_url",
+            "live_url",
+            "submission_notes",
+            "submitted_final_at",
             "created_at",
             "updated_at",
         ]

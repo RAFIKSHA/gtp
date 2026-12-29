@@ -385,10 +385,22 @@ export interface ProjectAssignmentSummary {
 
 export interface InternProjectAdmin {
   id: string;
+  stack?: string | null;
+  stack_name?: string | null;
   name: string;
   slug: string;
+  difficulty_level?: "beginner" | "intermediate" | "advanced";
   description: string;
   objectives: string;
+  required_technologies?: string[];
+  functional_requirements?: string;
+  features_to_implement?: string[];
+  expected_output?: string;
+  reference_materials?: Array<{ label: string; url: string }>;
+  github_instructions?: string;
+  submission_requirements?: string;
+  evaluation_criteria?: string;
+  is_template?: boolean;
   start_date: string | null;
   duration_days: number;
   status: "active" | "paused" | "archived";
@@ -477,8 +489,21 @@ export interface StudentProjectDetailResponse {
     assignment_id: string;
     project_id: string;
     name: string;
+    difficulty_level?: "beginner" | "intermediate" | "advanced";
     description: string;
     objectives: string;
+    required_technologies?: string[];
+    functional_requirements?: string;
+    features_to_implement?: string[];
+    expected_output?: string;
+    reference_materials?: Array<{ label: string; url: string }>;
+    github_instructions?: string;
+    submission_requirements?: string;
+    evaluation_criteria?: string;
+    github_repo_url?: string;
+    live_url?: string;
+    submission_notes?: string;
+    submitted_final_at?: string | null;
     project_status: "active" | "paused" | "archived";
     assignment_status: "active" | "paused" | "completed";
     assigned_date: string | null;
@@ -501,4 +526,277 @@ export interface StudentProjectDetailResponse {
   };
   timeline: StudentProjectTimelineItem[];
   active_task: StudentProjectActiveTask | null;
+}
+
+// -----------------------------------------------------------------------------
+// LMS ECOSYSTEM: STACKS, LEARNING LIBRARY, CODING BANK, PLANNER & REVIEWS
+// -----------------------------------------------------------------------------
+export interface StackCategoryItem {
+  id: string;
+  stack: string;
+  parent: string | null;
+  parent_name: string | null;
+  name: string;
+  slug: string;
+  description: string;
+  order_index: number;
+  is_active: boolean;
+}
+
+export interface TechnologyStackItem {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  icon: string;
+  order_index: number;
+  is_active: boolean;
+  categories: StackCategoryItem[];
+  modules_count: number;
+  projects_count: number;
+  problems_count: number;
+}
+
+export interface LearningModuleProgressItem {
+  id?: string;
+  is_opened: boolean;
+  opened_at?: string | null;
+  learning_completed: boolean;
+  practice_completed: boolean;
+  quiz_score: number | null;
+  completed_at?: string | null;
+}
+
+export interface LearningModuleItem {
+  id: string;
+  stack: string;
+  stack_name: string;
+  category: string | null;
+  category_name: string | null;
+  title: string;
+  slug: string;
+  description: string;
+  learning_objectives: string[];
+  video_url: string;
+  text_explanation: string;
+  code_examples: Array<{ title: string; language?: string; code: string }>;
+  notes: string;
+  downloadable_resources: Array<{ title: string; url: string; type?: string }>;
+  practice_questions: Array<{ question: string; answer?: string }>;
+  coding_exercises: Array<{ title: string; prompt: string }>;
+  estimated_minutes: number;
+  difficulty_level: "beginner" | "intermediate" | "advanced";
+  linked_practice_module: string | null;
+  linked_practice_module_title: string | null;
+  linked_practice_chapter: string | null;
+  linked_practice_chapter_title: string | null;
+  order_index: number;
+  is_active: boolean;
+  day_number?: number | null;
+  due_date?: string | null;
+  progress?: LearningModuleProgressItem | null;
+}
+
+export interface CodingProblemItem {
+  id: string;
+  stack: string | null;
+  stack_name: string | null;
+  language: string;
+  topic: string;
+  title: string;
+  slug: string;
+  problem_statement: string;
+  input_description: string;
+  output_description: string;
+  constraints: string;
+  sample_input: string;
+  sample_output: string;
+  explanation: string;
+  expected_solution_requirements: string;
+  difficulty_level: "easy" | "medium" | "hard";
+  skill_level: "beginner" | "intermediate" | "advanced";
+  points_reward: number;
+  is_active: boolean;
+}
+
+export interface DailyProblemSetItem {
+  id: string;
+  title: string;
+  stack: string | null;
+  stack_name: string | null;
+  skill_level: "beginner" | "intermediate" | "advanced";
+  description: string;
+  problems: CodingProblemItem[];
+}
+
+export interface StudentProblemProgressItem {
+  id: string;
+  intern: string;
+  intern_name: string;
+  intern_username: string;
+  problem: string;
+  problem_detail: CodingProblemItem;
+  day_number: number | null;
+  due_date: string | null;
+  is_self_solved: boolean;
+  self_solved_at: string | null;
+  solution_notes: string;
+  solution_url: string;
+  is_admin_verified: boolean;
+  verified_by_name: string | null;
+  verified_at: string | null;
+  admin_feedback: string;
+  points_awarded: number;
+}
+
+export interface StudentStackAssignmentItem {
+  id: string;
+  intern: string;
+  stack: string | null;
+  stack_name: string | null;
+  skill_level: "beginner" | "intermediate" | "advanced";
+  start_date: string;
+  duration_days: number;
+  status: "active" | "paused" | "completed";
+}
+
+export interface DailyScheduleDayItem {
+  id: string;
+  day_number: number;
+  scheduled_date: string | null;
+  title: string;
+  learning_modules: LearningModuleItem[];
+  linked_practice_chapter: {
+    id: string;
+    title: string;
+    module_id: string;
+    module_title: string;
+  } | null;
+  coding_problems: Array<
+    CodingProblemItem & {
+      progress_id: string | null;
+      problem_id: string;
+      is_self_solved: boolean;
+      is_admin_verified: boolean;
+      solution_notes: string;
+      solution_url: string;
+      admin_feedback: string;
+    }
+  >;
+  project: {
+    assignment_id: string;
+    project_id: string;
+    project_name: string;
+    project_description: string;
+    task: {
+      task_id: string;
+      day_number: number;
+      title: string;
+      is_unlocked: boolean;
+      status: ProjectTaskStatus;
+      instructions?: string;
+      expected_deliverables?: string;
+      reference_links?: ProjectReferenceLink[];
+    } | null;
+  } | null;
+  custom_task_title: string;
+  custom_task_instructions: string;
+  linkedin_required: boolean;
+  linkedin_prompt: string;
+  screenshot_required: boolean;
+  requires_approval: boolean;
+  is_active: boolean;
+  deadline_at: string | null;
+}
+
+export type ReviewSubmissionStatus =
+  | "pending_review"
+  | "under_review"
+  | "approved"
+  | "rejected"
+  | "resubmission_required";
+
+export interface LinkedInActivitySubmissionItem {
+  id: string;
+  intern: string;
+  intern_name: string;
+  intern_username: string;
+  day_number: number;
+  learning_summary: string;
+  post_url: string;
+  additional_notes: string;
+  status: ReviewSubmissionStatus;
+  admin_feedback: string;
+  points_awarded: number;
+  reviewed_by_name: string | null;
+  submitted_at: string;
+  reviewed_at: string | null;
+}
+
+export interface DailyWorkSubmissionItem {
+  id: string;
+  intern: string;
+  intern_name: string;
+  intern_username: string;
+  day_number: number;
+  learning_summary: string;
+  problems_solved_count: number;
+  problems_assigned_count: number;
+  project_work_summary: string;
+  linkedin_url: string;
+  screenshot_url: string;
+  additional_remarks: string;
+  status: ReviewSubmissionStatus;
+  admin_feedback: string;
+  points_awarded: number;
+  reviewed_by_name: string | null;
+  submitted_at: string;
+  reviewed_at: string | null;
+}
+
+export interface StudentPerformanceStats {
+  current_day: number;
+  start_date: string | null;
+  duration_days: number;
+  overall_progress_percentage: number;
+  learning: { assigned: number; completed: number; pending: number; practice_completed: number };
+  coding: { assigned: number; self_solved: number; admin_verified: number; pending: number };
+  projects: {
+    assigned_projects: number;
+    total_milestones: number;
+    completed_milestones: number;
+    pending_milestones: number;
+    submissions_count: number;
+  };
+  linkedin: { submitted: number; approved: number; pending: number; rejected: number };
+  daily_submissions: {
+    total: number;
+    approved: number;
+    pending: number;
+    rejected: number;
+    missing: number;
+  };
+}
+
+export interface AdminLmsOverviewResponse {
+  metrics: {
+    total_interns: number;
+    active_interns: number;
+    filtered_interns: number;
+    total_stacks: number;
+    total_learning_modules: number;
+    total_projects: number;
+    total_assigned_projects: number;
+    total_coding_problems: number;
+    todays_assigned_tasks: number;
+    pending_daily_submissions: number;
+    pending_project_reviews: number;
+    pending_linkedin_reviews: number;
+    completion_rate: number;
+  };
+  filters: {
+    stacks: Array<{ id: string; name: string }>;
+    batches: string[];
+    students: Array<{ id: string; full_name: string; username: string; batch: string }>;
+  };
 }

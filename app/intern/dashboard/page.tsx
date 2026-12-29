@@ -8,21 +8,28 @@ import {
   Award,
   BookOpen,
   Calendar,
+  CalendarClock,
+  CalendarDays,
   CheckCircle2,
   Clock,
+  Code2,
   FolderKanban,
   Layers,
   Loader2,
   Lock,
   Terminal,
   Trophy,
+  UploadCloud,
 } from "lucide-react";
 import { InternShell } from "@/components/intern/InternShell";
 import { internApiFetch } from "@/lib/intern/api";
 import type {
+  DailyScheduleDayItem,
   InternStudentDashboardResponse,
   ProjectTaskStatus,
+  StudentPerformanceStats,
   StudentProjectSummary,
+  StudentStackAssignmentItem,
 } from "@/types/internship";
 
 const PROJECT_STATUS_META: Record<ProjectTaskStatus, { label: string; cls: string }> = {
@@ -71,6 +78,12 @@ function StatusBadge({ status }: { status: string }) {
 function StudentDashboardContent() {
   const [data, setData] = useState<InternStudentDashboardResponse | null>(null);
   const [projects, setProjects] = useState<StudentProjectSummary[]>([]);
+  const [lmsData, setLmsData] = useState<{
+    stack_assignment: StudentStackAssignmentItem | null;
+    performance: StudentPerformanceStats;
+    today_schedule: DailyScheduleDayItem | null;
+    upcoming_preview: DailyScheduleDayItem[];
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,11 +94,18 @@ function StudentDashboardContent() {
       internApiFetch<{ projects: StudentProjectSummary[] }>("/student/projects").catch(() => ({
         projects: [],
       })),
+      internApiFetch<{
+        stack_assignment: StudentStackAssignmentItem | null;
+        performance: StudentPerformanceStats;
+        today_schedule: DailyScheduleDayItem | null;
+        upcoming_preview: DailyScheduleDayItem[];
+      }>("/student/lms/dashboard").catch(() => null),
     ])
-      .then(([dashRes, projRes]) => {
+      .then(([dashRes, projRes, lmsRes]) => {
         if (!cancelled) {
           setData(dashRes);
           setProjects(projRes.projects || []);
+          setLmsData(lmsRes);
           setLoading(false);
         }
       })
@@ -142,21 +162,97 @@ function StudentDashboardContent() {
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Link
-            href="/intern/tasks"
+            href="/intern/today"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors shadow-sm"
+          >
+            <CalendarDays className="w-4 h-4" />
+            <span>
+              Today&apos;s Tasks
+              {lmsData?.performance ? ` (Day ${lmsData.performance.current_day})` : ""}
+            </span>
+          </Link>
+          <Link
+            href="/intern/submissions"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-zinc-800 transition-colors"
           >
-            <span>Daily Tasks ({metrics.total_tasks})</span>
+            <UploadCloud className="w-4 h-4" />
+            <span>Submit Work</span>
           </Link>
           <Link
             href="/intern/practice"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold transition-colors shadow-sm"
           >
             <Terminal className="w-4 h-4" />
-            <span>Open Practice Portal</span>
+            <span>Practice Portal</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </section>
+
+      {/* Personalized Stack & LMS Progress Strip */}
+      {lmsData && (
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Link
+            href="/intern/today"
+            className="bg-white rounded-xl border border-stone-200 p-4 hover:border-[#6D28D9] transition-colors"
+          >
+            <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
+              <span>Current Day</span>
+              <CalendarDays className="w-4 h-4 text-[#EA580C]" />
+            </div>
+            <p className="text-xl font-bold text-zinc-900 mt-1.5">
+              Day {lmsData.performance.current_day} / {lmsData.performance.duration_days}
+            </p>
+            <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
+              {lmsData.stack_assignment?.stack_name || intern.track}
+            </p>
+          </Link>
+
+          <Link
+            href="/intern/learning"
+            className="bg-white rounded-xl border border-stone-200 p-4 hover:border-[#6D28D9] transition-colors"
+          >
+            <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
+              <span>My Learning</span>
+              <BookOpen className="w-4 h-4 text-[#6D28D9]" />
+            </div>
+            <p className="text-xl font-bold text-zinc-900 mt-1.5">
+              {lmsData.performance.learning.completed}/{lmsData.performance.learning.assigned}
+            </p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">Modules completed</p>
+          </Link>
+
+          <Link
+            href="/intern/problems"
+            className="bg-white rounded-xl border border-stone-200 p-4 hover:border-[#6D28D9] transition-colors"
+          >
+            <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
+              <span>Coding Problems</span>
+              <Code2 className="w-4 h-4 text-[#1E56E8]" />
+            </div>
+            <p className="text-xl font-bold text-zinc-900 mt-1.5">
+              {lmsData.performance.coding.self_solved}/{lmsData.performance.coding.assigned}
+            </p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">
+              {lmsData.performance.coding.admin_verified} verified by admin
+            </p>
+          </Link>
+
+          <Link
+            href="/intern/upcoming"
+            className="bg-white rounded-xl border border-stone-200 p-4 hover:border-[#6D28D9] transition-colors"
+          >
+            <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
+              <span>Upcoming Days</span>
+              <CalendarClock className="w-4 h-4 text-emerald-600" />
+            </div>
+            <p className="text-xl font-bold text-zinc-900 mt-1.5">
+              {lmsData.upcoming_preview.length} scheduled
+            </p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">View upcoming tasks →</p>
+          </Link>
+        </section>
+      )}
 
       {/* Metrics Grid */}
       <section className="grid grid-cols-2 lg:grid-cols-5 gap-4">

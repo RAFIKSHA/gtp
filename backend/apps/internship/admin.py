@@ -1,6 +1,10 @@
 from django.contrib import admin
 
 from apps.internship.models import (
+    CodingProblem,
+    DailyProblemSet,
+    DailyScheduleDay,
+    DailyWorkSubmission,
     InternChapter,
     InternDailyTask,
     InternMediaAsset,
@@ -12,12 +16,20 @@ from apps.internship.models import (
     InternStep,
     InternStepSubmission,
     InternTaskSubmission,
+    LearningModule,
+    LearningModuleProgress,
+    LinkedInActivitySubmission,
     ProjectAssignment,
     ProjectDailyTask,
     ProjectSubmissionAttachment,
     ProjectTaskChecklist,
     ProjectTaskProgress,
     ProjectTaskSubmission,
+    StackCategory,
+    StudentLearningAssignment,
+    StudentProblemProgress,
+    StudentStackAssignment,
+    TechnologyStack,
 )
 
 admin.site.register(InternProfile)
@@ -37,3 +49,15 @@ admin.site.register(ProjectAssignment)
 admin.site.register(ProjectTaskProgress)
 admin.site.register(ProjectTaskSubmission)
 admin.site.register(ProjectSubmissionAttachment)
+admin.site.register(TechnologyStack)
+admin.site.register(StackCategory)
+admin.site.register(LearningModule)
+admin.site.register(CodingProblem)
+admin.site.register(DailyProblemSet)
+admin.site.register(StudentStackAssignment)
+admin.site.register(StudentLearningAssignment)
+admin.site.register(LearningModuleProgress)
+admin.site.register(DailyScheduleDay)
+admin.site.register(StudentProblemProgress)
+admin.site.register(LinkedInActivitySubmission)
+admin.site.register(DailyWorkSubmission)

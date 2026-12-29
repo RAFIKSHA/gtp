@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Copy,
   Edit3,
   ExternalLink,
   FolderKanban,
@@ -36,6 +37,7 @@ import type {
 } from "@/types/internship";
 
 interface AdminProjectsTabProps {
+  initialSubView?: SubView;
   onChanged: () => void;
 }
 
@@ -140,9 +142,13 @@ function TaskStatusPill({ status }: { status: ProjectTaskStatus }) {
   );
 }
 
-export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
-  const [subView, setSubView] = useState<SubView>("projects");
+export function AdminProjectsTab({ initialSubView = "projects", onChanged }: AdminProjectsTabProps) {
+  const [subView, setSubView] = useState<SubView>(initialSubView);
   const [projects, setProjects] = useState<InternProjectAdmin[]>([]);
+
+  useEffect(() => {
+    setSubView(initialSubView);
+  }, [initialSubView]);
   const [students, setStudents] = useState<InternUser[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -392,6 +398,24 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
       onChanged();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to delete project.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleDuplicateProject = async (proj: InternProjectAdmin) => {
+    setBusyKey(`proj-dup-${proj.id}`);
+    try {
+      const res = await internApiFetch<{ project: InternProjectAdmin }>(
+        `/admin/projects/${proj.id}/duplicate`,
+        { method: "POST", body: JSON.stringify({}) }
+      );
+      setSelectedProjectId(res.project.id);
+      notifySuccess(`Duplicated template "${res.project.name}".`);
+      await loadCore();
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to duplicate project template.");
     } finally {
       setBusyKey(null);
     }
@@ -926,6 +950,15 @@ export function AdminProjectsTab({ onChanged }: AdminProjectsTabProps) {
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicateProject(selectedProject)}
+                        disabled={busyKey === `proj-dup-${selectedProject.id}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-200 hover:bg-stone-50 text-xs font-semibold text-zinc-700 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Duplicate</span>
                       </button>
                       <button
                         type="button"

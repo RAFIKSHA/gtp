@@ -25,9 +25,10 @@ interface StudentRow extends InternUser {
 
 interface AdminStudentsTabProps {
   onChanged: () => void;
+  onOpenWorkspace?: (studentId: string) => void;
 }
 
-export function AdminStudentsTab({ onChanged }: AdminStudentsTabProps) {
+export function AdminStudentsTab({ onChanged, onOpenWorkspace }: AdminStudentsTabProps) {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -299,6 +300,15 @@ export function AdminStudentsTab({ onChanged }: AdminStudentsTabProps) {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        {onOpenWorkspace && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenWorkspace(st.id)}
+                            className="px-2.5 py-1 rounded-lg bg-[#6D28D9] text-white text-[11px] font-semibold hover:bg-[#5B21B6] cursor-pointer"
+                          >
+                            Workspace
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => openProgress(st)}

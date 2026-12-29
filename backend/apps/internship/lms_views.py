@@ -881,6 +881,31 @@ def admin_assign_problems_bulk(request):
     )
 
 
+@api_view(["PATCH", "DELETE"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+def admin_coding_problem_progress_detail(request, progress_id):
+    prog = StudentProblemProgress.objects.select_related("intern", "problem").filter(id=progress_id).first()
+    if not prog:
+        return Response({"detail": "Assigned coding problem not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == "DELETE":
+        prog.delete()
+        return Response({"detail": "Coding problem unassigned."}, status=status.HTTP_200_OK)
+
+    if "day_number" in request.data:
+        dn = request.data.get("day_number")
+        prog.day_number = int(dn) if dn else None
+    if "due_date" in request.data:
+        prog.due_date = request.data.get("due_date") or None
+    if "problem" in request.data and request.data["problem"]:
+        new_prob = CodingProblem.objects.filter(id=request.data["problem"]).first()
+        if new_prob:
+            prog.problem = new_prob
+    prog.save()
+    return Response({"problem_progress": StudentProblemProgressSerializer(prog).data}, status=status.HTTP_200_OK)
+
+
 @api_view(["POST"])
 @authentication_classes([InternshipJWTAuthentication])
 @permission_classes([IsInternAdmin])
@@ -1092,9 +1117,14 @@ def admin_student_assign_learning(request, intern_id):
 
     day_number = request.data.get("day_number")
     due_date = request.data.get("due_date") or None
+    replace_all = bool(request.data.get("replace_all", False))
     mods = LearningModule.objects.filter(id__in=module_ids)
 
     with transaction.atomic():
+        if replace_all:
+            StudentLearningAssignment.objects.filter(intern=intern).exclude(
+                learning_module_id__in=[m.id for m in mods]
+            ).delete()
         for m in mods:
             StudentLearningAssignment.objects.update_or_create(
                 intern=intern,
@@ -1105,7 +1135,7 @@ def admin_student_assign_learning(request, intern_id):
                     "assigned_by": request.intern_profile,
                 },
             )
-    return Response({"detail": f"Assigned {mods.count()} learning module(s)."}, status=status.HTTP_200_OK)
+    return Response({"detail": f"Updated {mods.count()} learning module assignment(s)."}, status=status.HTTP_200_OK)
 
 
 @api_view(["PUT", "DELETE"])

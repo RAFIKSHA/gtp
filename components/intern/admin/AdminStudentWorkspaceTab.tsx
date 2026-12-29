@@ -12,6 +12,7 @@ import {
   Loader2,
   Send,
   ShieldCheck,
+  Trash2,
   UserCheck,
   X,
 } from "lucide-react";
@@ -376,6 +377,111 @@ export function AdminStudentWorkspaceTab({
     }
   };
 
+  const handleRemoveLearningModule = async (moduleId: string, title: string) => {
+    if (!selectedStudentId) return;
+    setBusyKey(`remove-learn-${moduleId}`);
+    setErrorMsg(null);
+    try {
+      await internApiFetch(`/admin/students/${selectedStudentId}/assign-learning`, {
+        method: "POST",
+        body: JSON.stringify({ remove_module_id: moduleId }),
+      });
+      setSuccessMsg(`Removed learning module "${title}".`);
+      await loadWorkspace(selectedStudentId);
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to remove learning module.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleUpdateStudentProjectStatus = async (
+    assignmentId: string,
+    statusValue: "active" | "paused" | "completed"
+  ) => {
+    if (!selectedStudentId) return;
+    setBusyKey(`proj-status-${assignmentId}`);
+    setErrorMsg(null);
+    try {
+      await internApiFetch(`/admin/projects/assignments/${assignmentId}/progress`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: statusValue }),
+      });
+      setSuccessMsg(`Project status updated to ${statusValue}.`);
+      await loadWorkspace(selectedStudentId);
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to update project status.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleRemoveStudentProject = async (assignmentId: string, projectName: string) => {
+    if (!selectedStudentId) return;
+    if (!window.confirm(`Unassign "${projectName}" from this student?`)) return;
+    setBusyKey(`proj-delete-${assignmentId}`);
+    setErrorMsg(null);
+    try {
+      await internApiFetch(`/admin/projects/assignments/${assignmentId}/progress`, {
+        method: "DELETE",
+      });
+      setSuccessMsg(`Removed project "${projectName}".`);
+      await loadWorkspace(selectedStudentId);
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to remove project.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleUpdateProblemDay = async (progressId: string, currentDay: number | null) => {
+    if (!selectedStudentId) return;
+    const raw = window.prompt(
+      "Enter new Internship Day # for this problem (leave blank to clear):",
+      currentDay ? String(currentDay) : ""
+    );
+    if (raw === null) return;
+    const trimmed = raw.trim();
+    const dayNumber = trimmed === "" ? null : Math.max(1, Number(trimmed) || 1);
+    setBusyKey(`prob-edit-${progressId}`);
+    setErrorMsg(null);
+    try {
+      await internApiFetch(`/admin/coding-problems/progress/${progressId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ day_number: dayNumber }),
+      });
+      setSuccessMsg(dayNumber ? `Moved problem to Day ${dayNumber}.` : "Cleared problem day number.");
+      await loadWorkspace(selectedStudentId);
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to update coding problem.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleRemoveCodingProblem = async (progressId: string, title: string) => {
+    if (!selectedStudentId) return;
+    if (!window.confirm(`Unassign coding problem "${title}"?`)) return;
+    setBusyKey(`prob-delete-${progressId}`);
+    setErrorMsg(null);
+    try {
+      await internApiFetch(`/admin/coding-problems/progress/${progressId}`, {
+        method: "DELETE",
+      });
+      setSuccessMsg(`Removed coding problem "${title}".`);
+      await loadWorkspace(selectedStudentId);
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to remove coding problem.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const selectedProjMeta = allProjects.find((p) => {
     const asn = workspace?.project_assignments.find((a) => a.assignment_id === dayProjAssignmentId);
     return asn && p.id === asn.project_id;
@@ -691,14 +797,26 @@ export function AdminStudentWorkspaceTab({
                   <span>Assigned Learning Modules ({workspace.learning_assignments.length})</span>
                 </div>
                 {workspace.learning_assignments.map((la) => (
-                  <div key={la.assignment_id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                  <div key={la.assignment_id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
                     <div>
                       <span className="font-semibold text-slate-900">{la.module.title}</span>
                       <span className="text-slate-500 ml-2">({la.module.stack_name})</span>
                     </div>
-                    <span className={`px-2 py-0.5 rounded font-semibold ${la.progress?.learning_completed ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
-                      {la.progress?.learning_completed ? "Completed" : "Assigned"}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`px-2 py-0.5 rounded font-semibold ${la.progress?.learning_completed ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
+                        {la.progress?.learning_completed ? "Completed" : "Assigned"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveLearningModule(la.module.id, la.module.title)}
+                        disabled={busyKey === `remove-learn-${la.module.id}`}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                        title="Remove learning module"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -709,16 +827,41 @@ export function AdminStudentWorkspaceTab({
                   <span>Assigned Projects ({workspace.project_assignments.length})</span>
                 </div>
                 {workspace.project_assignments.map((pa) => (
-                  <div key={pa.assignment_id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                  <div key={pa.assignment_id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <div className="font-semibold text-slate-900">{pa.project_name}</div>
                       <div className="text-[11px] text-slate-500">
                         {pa.completed_days}/{pa.total_days} milestones ({pa.progress_percentage}%)
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-violet-50 text-[#6D28D9] font-semibold capitalize">
-                      {pa.status}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <select
+                        value={pa.status}
+                        onChange={(e) =>
+                          handleUpdateStudentProjectStatus(
+                            pa.assignment_id,
+                            e.target.value as "active" | "paused" | "completed"
+                          )
+                        }
+                        disabled={busyKey === `proj-status-${pa.assignment_id}`}
+                        aria-label={`Project status for ${pa.project_name}`}
+                        className="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 text-[11px] font-semibold cursor-pointer"
+                      >
+                        <option value="active">Active</option>
+                        <option value="paused">Paused</option>
+                        <option value="completed">Completed</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveStudentProject(pa.assignment_id, pa.project_name)}
+                        disabled={busyKey === `proj-delete-${pa.assignment_id}`}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                        title="Unassign project"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -985,28 +1128,47 @@ export function AdminStudentWorkspaceTab({
                             {pp.solution_url && ` · URL: ${pp.solution_url}`}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleVerifyProblem(pp.id, !pp.is_admin_verified)}
-                          disabled={busyKey === `verify-${pp.id}`}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                            pp.is_admin_verified
-                              ? "bg-emerald-600 text-white"
-                              : "bg-white border border-slate-300 text-slate-800 hover:bg-emerald-50"
-                          }`}
-                        >
-                          {pp.is_admin_verified ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Admin Verified</span>
-                            </>
-                          ) : (
-                            <>
-                              <ShieldCheck className="w-3.5 h-3.5" />
-                              <span>Verify Solved</span>
-                            </>
-                          )}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyProblem(pp.id, !pp.is_admin_verified)}
+                            disabled={busyKey === `verify-${pp.id}`}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                              pp.is_admin_verified
+                                ? "bg-emerald-600 text-white"
+                                : "bg-white border border-slate-300 text-slate-800 hover:bg-emerald-50"
+                            }`}
+                          >
+                            {pp.is_admin_verified ? (
+                              <>
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Admin Verified</span>
+                              </>
+                            ) : (
+                              <>
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <span>Verify Solved</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateProblemDay(pp.id, pp.day_number)}
+                            disabled={busyKey === `prob-edit-${pp.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            <span>Edit Day</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCodingProblem(pp.id, pp.problem_detail.title)}
+                            disabled={busyKey === `prob-delete-${pp.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

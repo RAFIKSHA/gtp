@@ -1003,3 +1003,50 @@ class LmsEcosystemEndToEndTests(TestCase):
             self.client.get("/api/v1/intern/student/lms/dashboard/", **sandbox_headers).status_code,
             200,
         )
+
+        # Admin can edit and unassign previously assigned coding problems, learning modules, and projects
+        patch_prob = self.client.patch(
+            f"/api/v1/intern/admin/coding-problems/progress/{prob_prog_id}/",
+            {"day_number": 4},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(patch_prob.status_code, 200, patch_prob.content)
+        self.assertEqual(patch_prob.json()["problem_progress"]["day_number"], 4)
+
+        del_prob = self.client.delete(
+            f"/api/v1/intern/admin/coding-problems/progress/{prob_prog_id}/",
+            **admin_headers,
+        )
+        self.assertEqual(del_prob.status_code, 200)
+
+        replace_learn = self.client.post(
+            f"/api/v1/intern/admin/students/{s1['id']}/assign-learning/",
+            {"learning_module_ids": [], "replace_all": True},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(replace_learn.status_code, 200, replace_learn.content)
+        ws_after_learn = self.client.get(
+            f"/api/v1/intern/admin/students/{s1['id']}/workspace/", **admin_headers
+        ).json()
+        self.assertEqual(len(ws_after_learn["learning_assignments"]), 0)
+
+        patch_proj = self.client.patch(
+            f"/api/v1/intern/admin/projects/assignments/{asn_id}/progress/",
+            {"status": "paused", "due_date": today_iso},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(patch_proj.status_code, 200, patch_proj.content)
+        self.assertEqual(patch_proj.json()["assignment"]["status"], "paused")
+
+        del_proj = self.client.delete(
+            f"/api/v1/intern/admin/projects/assignments/{asn_id}/progress/",
+            **admin_headers,
+        )
+        self.assertEqual(del_proj.status_code, 200)
+        ws_after_proj = self.client.get(
+            f"/api/v1/intern/admin/students/{s1['id']}/workspace/", **admin_headers
+        ).json()
+        self.assertEqual(len(ws_after_proj["project_assignments"]), 0)

@@ -676,6 +676,53 @@ export function AdminProjectsTab({ initialSubView = "projects", onChanged }: Adm
     }
   };
 
+  const handleUpdateAssignmentStatus = async (
+    assignmentId: string,
+    statusValue: "active" | "paused" | "completed"
+  ) => {
+    setBusyKey(`assign-status-${assignmentId}`);
+    setErrorMsg(null);
+    try {
+      await internApiFetch(`/admin/projects/assignments/${assignmentId}/progress`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: statusValue }),
+      });
+      notifySuccess(`Assignment marked ${statusValue}.`);
+      await Promise.all([loadCore(), loadAssignmentProgress(assignmentId)]);
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to update assignment status.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleRemoveInternAssignment = async (assignmentId: string, label: string) => {
+    if (
+      !window.confirm(
+        `Remove assignment "${label}" for this intern? Submitted history for this assignment will also be removed.`
+      )
+    ) {
+      return;
+    }
+    setBusyKey(`assign-delete-${assignmentId}`);
+    setErrorMsg(null);
+    try {
+      await internApiFetch(`/admin/projects/assignments/${assignmentId}/progress`, {
+        method: "DELETE",
+      });
+      notifySuccess("Project assignment removed.");
+      setSelectedAssignmentId("");
+      setAssignmentDetail(null);
+      await loadCore();
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to remove assignment.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const handleLockSpecificTask = async (assignmentId: string, taskId: string) => {
     setBusyKey(`lock-task-${taskId}`);
     setErrorMsg(null);
@@ -1396,6 +1443,36 @@ export function AdminProjectsTab({ initialSubView = "projects", onChanged }: Adm
 
             {assignmentDetail && (
               <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={assignmentDetail.assignment.status}
+                  onChange={(e) =>
+                    handleUpdateAssignmentStatus(
+                      assignmentDetail.assignment.id,
+                      e.target.value as "active" | "paused" | "completed"
+                    )
+                  }
+                  disabled={busyKey === `assign-status-${assignmentDetail.assignment.id}`}
+                  aria-label="Assignment status"
+                  className="px-3 py-2 rounded-xl border border-stone-300 bg-white text-zinc-800 text-xs font-semibold cursor-pointer"
+                >
+                  <option value="active">Status: Active</option>
+                  <option value="paused">Status: Paused</option>
+                  <option value="completed">Status: Completed</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleRemoveInternAssignment(
+                      assignmentDetail.assignment.id,
+                      `${assignmentDetail.assignment.intern_name} — ${assignmentDetail.assignment.project_name}`
+                    )
+                  }
+                  disabled={busyKey === `assign-delete-${assignmentDetail.assignment.id}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Unassign</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => handleLockFutureTasks(assignmentDetail.assignment.id, 1)}

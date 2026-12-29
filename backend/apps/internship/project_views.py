@@ -739,6 +739,10 @@ def admin_project_assignment_detail(request, assignment_id):
             assignment.status = st
         if "start_date" in request.data:
             assignment.start_date = request.data.get("start_date") or None
+        if "due_date" in request.data:
+            assignment.due_date = request.data.get("due_date") or None
+        if "assigned_date" in request.data and request.data.get("assigned_date"):
+            assignment.assigned_date = request.data.get("assigned_date")
         assignment.save()
 
     metrics = _assignment_progress_metrics(assignment)

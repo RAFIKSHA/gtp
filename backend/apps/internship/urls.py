@@ -85,6 +85,7 @@ urlpatterns = [
     path("admin/problem-sets/", lms_views.admin_problem_sets_list_create, name="intern-admin-problem-sets"),
     path("admin/problem-sets/<uuid:set_id>/", lms_views.admin_problem_set_detail, name="intern-admin-problem-set-detail"),
     path("admin/coding-problems/assign/", lms_views.admin_assign_problems_bulk, name="intern-admin-coding-problems-assign"),
+    path("admin/coding-problems/progress/<uuid:progress_id>/", lms_views.admin_coding_problem_progress_detail, name="intern-admin-coding-problem-progress-detail"),
     path("admin/coding-problems/progress/<uuid:progress_id>/verify/", lms_views.admin_verify_problem_progress, name="intern-admin-coding-problem-verify"),
     path("admin/students/<uuid:intern_id>/workspace/", lms_views.admin_student_workspace, name="intern-admin-student-workspace"),
     path("admin/students/<uuid:intern_id>/stack/", lms_views.admin_student_stack_update, name="intern-admin-student-stack"),

@@ -5,18 +5,16 @@ import {
   BarChart3,
   BookOpen,
   Calendar,
-  CheckSquare,
   ClipboardCheck,
   Code2,
   FolderKanban,
   Layers,
-  LayoutDashboard,
   Loader2,
   PanelRightClose,
   PanelRightOpen,
+  Rocket,
   Share2,
   Shield,
-  UserCheck,
   Users,
 } from "lucide-react";
 import { InternShell } from "@/components/intern/InternShell";
@@ -24,6 +22,7 @@ import { AdminCurriculumTab } from "@/components/intern/admin/AdminCurriculumTab
 import { AdminCodingProblemsTab } from "@/components/intern/admin/AdminCodingProblemsTab";
 import { AdminDailyAndLinkedInReviewsTab } from "@/components/intern/admin/AdminDailyAndLinkedInReviewsTab";
 import { AdminProjectsTab } from "@/components/intern/admin/AdminProjectsTab";
+import { AdminQuickAssignTab } from "@/components/intern/admin/AdminQuickAssignTab";
 import { AdminSideInternPreview } from "@/components/intern/admin/AdminSideInternPreview";
 import { AdminStacksAndLibraryTab } from "@/components/intern/admin/AdminStacksAndLibraryTab";
 import { AdminStudentsTab } from "@/components/intern/admin/AdminStudentsTab";
@@ -33,21 +32,9 @@ import { AdminTasksAndPointsTab } from "@/components/intern/admin/AdminTasksAndP
 import { internApiFetch } from "@/lib/intern/api";
 import type { AdminLmsOverviewResponse } from "@/types/internship";
 
-type AdminSectionId =
-  | "dashboard"
-  | "students"
-  | "stacks"
-  | "learning"
-  | "projects"
-  | "problems"
-  | "student_workspace"
-  | "planner"
-  | "daily_submissions"
-  | "project_reviews"
-  | "linkedin_reviews"
-  | "reports"
-  | "practice_modules"
-  | "legacy_tasks";
+type MainTab = "review" | "assign" | "projects" | "students" | "libraries";
+type ReviewSubTab = "project_days" | "daily_work" | "linkedin" | "steps";
+type LibrarySubTab = "stacks" | "problems" | "planner" | "curriculum" | "reports" | "leaderboard";
 
 interface AdminOverviewResponse {
   metrics: {
@@ -64,34 +51,23 @@ interface AdminOverviewResponse {
 }
 
 function AdminConsoleContent() {
-  const [activeSection, setActiveSection] = useState<AdminSectionId>("dashboard");
+  const [mainTab, setMainTab] = useState<MainTab>("review");
+  const [reviewSub, setReviewSub] = useState<ReviewSubTab>("project_days");
+  const [librarySub, setLibrarySub] = useState<LibrarySubTab>("stacks");
   const [workspaceStudentId, setWorkspaceStudentId] = useState<string | null>(null);
+
   const [sidePreviewOpen, setSidePreviewOpen] = useState(false);
   const [sidePreviewInternId, setSidePreviewInternId] = useState<string | null>(null);
+
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [lmsOverview, setLmsOverview] = useState<AdminLmsOverviewResponse | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(true);
 
-  // Dashboard filters
-  const [filterStackId, setFilterStackId] = useState("");
-  const [filterStudentId, setFilterStudentId] = useState("");
-  const [filterBatch, setFilterBatch] = useState("");
-  const [filterDay, setFilterDay] = useState("");
-  const [filterStatus, setFilterStatus] = useState("all");
-
   const loadOverview = useCallback(async () => {
     try {
-      const qs = new URLSearchParams();
-      if (filterStackId) qs.set("stack_id", filterStackId);
-      if (filterStudentId) qs.set("student_id", filterStudentId);
-      if (filterBatch) qs.set("batch", filterBatch);
-      if (filterDay) qs.set("day_number", filterDay);
-      if (filterStatus && filterStatus !== "all") qs.set("status", filterStatus);
-      const query = qs.toString() ? `?${qs.toString()}` : "";
-
       const [coreRes, lmsRes] = await Promise.all([
         internApiFetch<AdminOverviewResponse>("/admin/overview"),
-        internApiFetch<AdminLmsOverviewResponse>(`/admin/lms/overview${query}`),
+        internApiFetch<AdminLmsOverviewResponse>("/admin/lms/overview"),
       ]);
       setOverview(coreRes);
       setLmsOverview(lmsRes);
@@ -100,15 +76,16 @@ function AdminConsoleContent() {
     } finally {
       setLoadingOverview(false);
     }
-  }, [filterStackId, filterStudentId, filterBatch, filterDay, filterStatus]);
+  }, []);
 
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
 
-  const openStudentWorkspace = (studentId: string, sub: "student_workspace" | "planner" = "student_workspace") => {
+  const openStudentWorkspace = (studentId: string) => {
     setWorkspaceStudentId(studentId);
-    setActiveSection(sub);
+    setMainTab("libraries");
+    setLibrarySub("planner");
   };
 
   const openSidePreviewFor = (internId?: string | null) => {
@@ -116,85 +93,54 @@ function AdminConsoleContent() {
     setSidePreviewOpen(true);
   };
 
-  const navGroups: Array<{
-    group: string;
-    items: Array<{ id: AdminSectionId; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }>;
+  const m = lmsOverview?.metrics;
+  const totalPendingReviews =
+    (m?.pending_project_reviews || 0) +
+    (m?.pending_daily_submissions || 0) +
+    (m?.pending_linkedin_reviews || 0) +
+    (overview?.metrics.pending_step_submissions || 0);
+
+  const mainTabs: Array<{
+    id: MainTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
   }> = [
-    {
-      group: "Control Center",
-      items: [
-        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { id: "students", label: "Students & Credentials", icon: Users },
-        { id: "student_workspace", label: "Student Assignments", icon: UserCheck },
-        { id: "planner", label: "Day-Wise Planner", icon: Calendar },
-      ],
-    },
-    {
-      group: "Content & Banks",
-      items: [
-        { id: "stacks", label: "Technology Stacks", icon: Layers },
-        { id: "learning", label: "Learning Library", icon: BookOpen },
-        { id: "projects", label: "Project Repository", icon: FolderKanban },
-        { id: "problems", label: "Daily Coding Problems", icon: Code2 },
-        { id: "practice_modules", label: "Practice Modules & Steps", icon: CheckSquare },
-      ],
-    },
-    {
-      group: "Reviews & Analytics",
-      items: [
-        {
-          id: "daily_submissions",
-          label: "Daily Submissions",
-          icon: ClipboardCheck,
-          badge: lmsOverview?.metrics.pending_daily_submissions,
-        },
-        {
-          id: "project_reviews",
-          label: "Project Reviews",
-          icon: FolderKanban,
-          badge: lmsOverview?.metrics.pending_project_reviews,
-        },
-        {
-          id: "linkedin_reviews",
-          label: "LinkedIn Reviews",
-          icon: Share2,
-          badge: lmsOverview?.metrics.pending_linkedin_reviews,
-        },
-        { id: "reports", label: "Performance & Reports", icon: BarChart3 },
-        {
-          id: "legacy_tasks",
-          label: "Step Proofs & Leaderboard",
-          icon: Shield,
-          badge: overview?.metrics.pending_step_submissions,
-        },
-      ],
-    },
+    { id: "review", label: "Review Work", icon: ClipboardCheck, badge: totalPendingReviews },
+    { id: "assign", label: "Quick Assign", icon: Rocket },
+    { id: "projects", label: "Projects & Locks", icon: FolderKanban },
+    { id: "students", label: "Students", icon: Users },
+    { id: "libraries", label: "Libraries & Setup", icon: Layers },
   ];
 
-  const m = lmsOverview?.metrics;
-
   return (
-    <div className={sidePreviewOpen ? "max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-5" : "max-w-7xl w-full mx-auto px-4 sm:px-6 py-7"}>
-      <div className={sidePreviewOpen ? "grid grid-cols-1 xl:grid-cols-12 gap-5 items-start" : ""}>
-        <div className={sidePreviewOpen ? "xl:col-span-7 space-y-5 min-w-0" : "space-y-6"}>
-          {/* Header Banner */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+    <div
+      className={`intern-admin-clean ${
+        sidePreviewOpen
+          ? "max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-6"
+          : "max-w-7xl w-full mx-auto px-4 sm:px-6 py-7"
+      }`}
+    >
+      <div className={sidePreviewOpen ? "grid grid-cols-1 xl:grid-cols-12 gap-6 items-start" : ""}>
+        <div className={sidePreviewOpen ? "xl:col-span-7 space-y-6 min-w-0" : "space-y-6"}>
+          {/* Clean Simple Admin Header */}
+          <section className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EA580C]">
                 <Shield className="w-4 h-4" />
-                <span>CodeXPETRA Internship Administration</span>
+                <span>Admin Control Panel</span>
               </div>
-              <h1 className="font-intern-serif text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
-                Learning, Project & Performance Control Center
+              <h1 className="font-intern-serif text-2xl sm:text-3xl font-bold text-slate-900">
+                Internship Management
               </h1>
-              <p className="text-xs text-slate-600 mt-1">
-                Manage technology stacks, learning library, reusable project bank, daily coding problems, individual schedules, and reviews.
+              <p className="text-sm text-slate-600">
+                Assign days & content once in Quick Assign, then review and unlock progress here.
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="pt-1 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setSidePreviewOpen((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                     sidePreviewOpen
                       ? "bg-[#12131A] text-white"
                       : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
@@ -208,259 +154,215 @@ function AdminConsoleContent() {
                   ) : (
                     <>
                       <PanelRightOpen className="w-4 h-4" />
-                      <span>Intern View (Side Panel)</span>
+                      <span>Open Intern View on Side</span>
                     </>
                   )}
                 </button>
               </div>
             </div>
 
-        {loadingOverview ? (
-          <Loader2 className="w-5 h-5 animate-spin text-[#6D28D9]" />
-        ) : m ? (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0 text-xs">
-            <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-[11px] font-semibold text-slate-500">Interns</div>
-              <div className="text-base font-bold text-slate-900">
-                {m.active_interns}/{m.total_interns}
-              </div>
-            </div>
-            <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
-              <div className="text-[11px] font-semibold text-amber-700">Pending Reviews</div>
-              <div className="text-base font-bold text-amber-900">
-                {m.pending_daily_submissions + m.pending_project_reviews + m.pending_linkedin_reviews}
-              </div>
-            </div>
-            <div className="px-3 py-2 rounded-xl bg-violet-50 border border-violet-200">
-              <div className="text-[11px] font-semibold text-[#6D28D9]">Stacks / Modules</div>
-              <div className="text-base font-bold text-slate-900">
-                {m.total_stacks} / {m.total_learning_modules}
-              </div>
-            </div>
-            <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200">
-              <div className="text-[11px] font-semibold text-emerald-700">Completion</div>
-              <div className="text-base font-bold text-emerald-900">{m.completion_rate}%</div>
-            </div>
-          </div>
-        ) : null}
-      </section>
-
-      {/* Main Enterprise Sidebar + Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Navigation Sidebar */}
-        <aside className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-3 space-y-4">
-          {navGroups.map((grp) => (
-            <div key={grp.group} className="space-y-1">
-              <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {grp.group}
-              </div>
-              {grp.items.map((item) => {
-                const Icon = item.icon;
-                const active = activeSection === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveSection(item.id)}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? "bg-[#6D28D9] text-white shadow-xs"
-                        : "text-slate-700 hover:bg-slate-100"
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2 truncate">
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {typeof item.badge === "number" && item.badge > 0 && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                          active ? "bg-white/20 text-white" : "bg-amber-100 text-amber-900"
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </aside>
-
-        {/* Main Workspace Body */}
-        <div className="lg:col-span-9 space-y-5">
-          {activeSection === "dashboard" && (
-            <div className="space-y-5">
-              {/* Filter Bar */}
-              {lmsOverview && (
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-2.5">
-                  <select
-                    value={filterStackId}
-                    onChange={(e) => setFilterStackId(e.target.value)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
-                  >
-                    <option value="">All Tech Stacks</option>
-                    {lmsOverview.filters.stacks.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={filterStudentId}
-                    onChange={(e) => setFilterStudentId(e.target.value)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
-                  >
-                    <option value="">All Students</option>
-                    {lmsOverview.filters.students.map((st) => (
-                      <option key={st.id} value={st.id}>
-                        {st.full_name} (@{st.username})
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={filterBatch}
-                    onChange={(e) => setFilterBatch(e.target.value)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
-                  >
-                    <option value="">All Batches</option>
-                    {lmsOverview.filters.batches.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="Day #"
-                    value={filterDay}
-                    onChange={(e) => setFilterDay(e.target.value)}
-                    className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
-                  />
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
-                  >
-                    <option value="all">All Statuses</option>
-                    <option value="pending_review">Pending Review</option>
-                    <option value="approved">Approved</option>
-                    <option value="resubmission_required">Resubmission Required</option>
-                    <option value="rejected">Rejected</option>
-                  </select>
+            {loadingOverview ? (
+              <Loader2 className="w-6 h-6 animate-spin text-[#6D28D9]" />
+            ) : m ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
+                <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-xs font-semibold text-slate-500">Interns</div>
+                  <div className="text-2xl font-bold text-slate-900 mt-0.5">{m.active_interns}</div>
                 </div>
-              )}
+                <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200">
+                  <div className="text-xs font-semibold text-amber-800">To Review</div>
+                  <div className="text-2xl font-bold text-amber-900 mt-0.5">{totalPendingReviews}</div>
+                </div>
+                <div className="px-4 py-3 rounded-xl bg-violet-50 border border-violet-200">
+                  <div className="text-xs font-semibold text-[#6D28D9]">Projects</div>
+                  <div className="text-2xl font-bold text-slate-900 mt-0.5">{m.total_projects}</div>
+                </div>
+                <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div className="text-xs font-semibold text-emerald-700">Approved</div>
+                  <div className="text-2xl font-bold text-emerald-900 mt-0.5">{m.completion_rate}%</div>
+                </div>
+              </div>
+            ) : null}
+          </section>
 
-              {/* Full Overview KPI Grid */}
-              {m && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
-                  {[
-                    { label: "Total Registered Interns", val: m.total_interns, action: () => setActiveSection("students") },
-                    { label: "Active Interns", val: m.active_interns, action: () => setActiveSection("students") },
-                    { label: "Technology Stacks", val: m.total_stacks, action: () => setActiveSection("stacks") },
-                    { label: "Learning Modules", val: m.total_learning_modules, action: () => setActiveSection("learning") },
-                    { label: "Project Templates", val: m.total_projects, action: () => setActiveSection("projects") },
-                    { label: "Assigned Projects", val: m.total_assigned_projects, action: () => setActiveSection("projects") },
-                    { label: "Coding Problems", val: m.total_coding_problems, action: () => setActiveSection("problems") },
-                    { label: "Today's Scheduled Plans", val: m.todays_assigned_tasks, action: () => setActiveSection("planner") },
-                    { label: "Pending Daily Screenshots", val: m.pending_daily_submissions, action: () => setActiveSection("daily_submissions") },
-                    { label: "Pending Project Reviews", val: m.pending_project_reviews, action: () => setActiveSection("project_reviews") },
-                    { label: "Pending LinkedIn Reviews", val: m.pending_linkedin_reviews, action: () => setActiveSection("linkedin_reviews") },
-                    { label: "Overall Approval Rate", val: `${m.completion_rate}%`, action: () => setActiveSection("reports") },
-                  ].map((card) => (
-                    <button
-                      key={card.label}
-                      type="button"
-                      onClick={card.action}
-                      className="bg-white rounded-2xl border border-slate-200 p-4 text-left hover:border-[#6D28D9] transition-colors cursor-pointer"
+          {/* Clean 5-Tab Bar with Large Fonts */}
+          <nav className="bg-white rounded-2xl border border-slate-200 p-2 flex flex-wrap gap-2">
+            {mainTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = mainTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMainTab(tab.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[#6D28D9] text-white shadow-xs"
+                      : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{tab.label}</span>
+                  {typeof tab.badge === "number" && tab.badge > 0 && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                        active ? "bg-white/20 text-white" : "bg-amber-100 text-amber-900"
+                      }`}
                     >
-                      <div className="text-[11px] font-semibold text-slate-500">{card.label}</div>
-                      <div className="text-2xl font-bold text-slate-900 mt-1">{card.val}</div>
-                    </button>
-                  ))}
-                </div>
-              )}
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
-              {/* Quick Review Panel */}
-              <AdminDailyAndLinkedInReviewsTab mode="daily" onChanged={loadOverview} />
+          {/* TAB 1: REVIEW WORK (DEFAULT) */}
+          {mainTab === "review" && (
+            <div className="space-y-5">
+              <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap gap-2">
+                {[
+                  {
+                    id: "project_days" as const,
+                    label: "Project Day Submissions",
+                    icon: FolderKanban,
+                    count: m?.pending_project_reviews,
+                  },
+                  {
+                    id: "daily_work" as const,
+                    label: "Daily Screenshots",
+                    icon: ClipboardCheck,
+                    count: m?.pending_daily_submissions,
+                  },
+                  {
+                    id: "linkedin" as const,
+                    label: "LinkedIn Posts",
+                    icon: Share2,
+                    count: m?.pending_linkedin_reviews,
+                  },
+                  {
+                    id: "steps" as const,
+                    label: "Practice Step Proofs",
+                    icon: BookOpen,
+                    count: overview?.metrics.pending_step_submissions,
+                  },
+                ].map((sub) => {
+                  const Icon = sub.icon;
+                  const active = reviewSub === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => setReviewSub(sub.id)}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
+                        active ? "bg-[#12131A] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{sub.label}</span>
+                      {typeof sub.count === "number" && sub.count > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-bold">
+                          {sub.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {reviewSub === "project_days" && (
+                <AdminProjectsTab initialSubView="reviews" onChanged={loadOverview} />
+              )}
+              {reviewSub === "daily_work" && (
+                <AdminDailyAndLinkedInReviewsTab mode="daily" onChanged={loadOverview} />
+              )}
+              {reviewSub === "linkedin" && (
+                <AdminDailyAndLinkedInReviewsTab mode="linkedin" onChanged={loadOverview} />
+              )}
+              {reviewSub === "steps" && <AdminSubmissionsTab onChanged={loadOverview} />}
             </div>
           )}
 
-          {activeSection === "students" && (
+          {/* TAB 2: QUICK ASSIGN (N DAYS + CONTENT) */}
+          {mainTab === "assign" && (
+            <AdminQuickAssignTab
+              onChanged={loadOverview}
+              onDoneGoToReview={() => {
+                setMainTab("review");
+                setReviewSub("project_days");
+              }}
+            />
+          )}
+
+          {/* TAB 3: PROJECTS & SESSION LOCKS */}
+          {mainTab === "projects" && (
+            <AdminProjectsTab initialSubView="projects" onChanged={loadOverview} />
+          )}
+
+          {/* TAB 4: STUDENTS */}
+          {mainTab === "students" && (
             <AdminStudentsTab
               onChanged={loadOverview}
-              onOpenWorkspace={(sid) => openStudentWorkspace(sid, "student_workspace")}
+              onOpenWorkspace={(sid) => openStudentWorkspace(sid)}
               onPreviewIntern={(sid) => openSidePreviewFor(sid)}
             />
           )}
 
-          {activeSection === "stacks" && (
-            <AdminStacksAndLibraryTab initialSection="stacks" onChanged={loadOverview} />
-          )}
+          {/* TAB 5: LIBRARIES & SETUP (CONSOLIDATED CLEANLY) */}
+          {mainTab === "libraries" && (
+            <div className="space-y-5">
+              <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap gap-2">
+                {[
+                  { id: "stacks" as const, label: "Stacks & Learning", icon: Layers },
+                  { id: "problems" as const, label: "Coding Problems", icon: Code2 },
+                  { id: "planner" as const, label: "Student 360° & Day Planner", icon: Calendar },
+                  { id: "curriculum" as const, label: "Practice Modules", icon: BookOpen },
+                  { id: "reports" as const, label: "Reports", icon: BarChart3 },
+                  { id: "leaderboard" as const, label: "Points & Leaderboard", icon: Shield },
+                ].map((sub) => {
+                  const Icon = sub.icon;
+                  const active = librarySub === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => setLibrarySub(sub.id)}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
+                        active ? "bg-[#12131A] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{sub.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-          {activeSection === "learning" && (
-            <AdminStacksAndLibraryTab initialSection="library" onChanged={loadOverview} />
-          )}
-
-          {activeSection === "projects" && (
-            <AdminProjectsTab initialSubView="projects" onChanged={loadOverview} />
-          )}
-
-          {activeSection === "problems" && <AdminCodingProblemsTab onChanged={loadOverview} />}
-
-          {activeSection === "student_workspace" && (
-            <AdminStudentWorkspaceTab
-              initialStudentId={workspaceStudentId}
-              initialSubTab="setup"
-              onChanged={loadOverview}
-            />
-          )}
-
-          {activeSection === "planner" && (
-            <AdminStudentWorkspaceTab
-              initialStudentId={workspaceStudentId}
-              initialSubTab="planner"
-              onChanged={loadOverview}
-            />
-          )}
-
-          {activeSection === "daily_submissions" && (
-            <AdminDailyAndLinkedInReviewsTab mode="daily" onChanged={loadOverview} />
-          )}
-
-          {activeSection === "project_reviews" && (
-            <AdminProjectsTab initialSubView="reviews" onChanged={loadOverview} />
-          )}
-
-          {activeSection === "linkedin_reviews" && (
-            <AdminDailyAndLinkedInReviewsTab mode="linkedin" onChanged={loadOverview} />
-          )}
-
-          {activeSection === "reports" && (
-            <AdminDailyAndLinkedInReviewsTab
-              mode="reports"
-              onOpenStudentWorkspace={(sid) => openStudentWorkspace(sid, "student_workspace")}
-              onChanged={loadOverview}
-            />
-          )}
-
-          {activeSection === "practice_modules" && (
-            <AdminCurriculumTab onChanged={loadOverview} />
-          )}
-
-          {activeSection === "legacy_tasks" && (
-            <div className="space-y-6">
-              <AdminSubmissionsTab onChanged={loadOverview} />
-              <AdminTasksAndPointsTab onChanged={loadOverview} />
+              {librarySub === "stacks" && (
+                <AdminStacksAndLibraryTab initialSection="stacks" onChanged={loadOverview} />
+              )}
+              {librarySub === "problems" && <AdminCodingProblemsTab onChanged={loadOverview} />}
+              {librarySub === "planner" && (
+                <AdminStudentWorkspaceTab
+                  initialStudentId={workspaceStudentId}
+                  initialSubTab="planner"
+                  onChanged={loadOverview}
+                />
+              )}
+              {librarySub === "curriculum" && <AdminCurriculumTab onChanged={loadOverview} />}
+              {librarySub === "reports" && (
+                <AdminDailyAndLinkedInReviewsTab
+                  mode="reports"
+                  onOpenStudentWorkspace={(sid) => openStudentWorkspace(sid)}
+                  onChanged={loadOverview}
+                />
+              )}
+              {librarySub === "leaderboard" && <AdminTasksAndPointsTab onChanged={loadOverview} />}
             </div>
           )}
         </div>
-      </div>
-        </div>
 
-        {/* Right Sticky Side-by-Side Live Intern Preview */}
+        {/* Sticky Right Side Intern Preview */}
         {sidePreviewOpen && (
           <div className="xl:col-span-5 min-w-0">
             <AdminSideInternPreview

@@ -5,15 +5,19 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  FolderKanban,
   Loader2,
   Send,
   Upload,
 } from "lucide-react";
 import { InternShell } from "@/components/intern/InternShell";
+import { ProjectDailyWorkspace } from "@/components/intern/ProjectDailyWorkspace";
 import { internApiFetch } from "@/lib/intern/api";
-import type { InternDailyTaskItem } from "@/types/internship";
+import type { InternDailyTaskItem, StudentProjectSummary } from "@/types/internship";
 
 function DailyTasksContent() {
+  const [projects, setProjects] = useState<StudentProjectSummary[]>([]);
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>("");
   const [tasks, setTasks] = useState<InternDailyTaskItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,8 +29,19 @@ function DailyTasksContent() {
 
   const loadTasks = useCallback(async () => {
     try {
-      const res = await internApiFetch<{ tasks: InternDailyTaskItem[] }>("/student/tasks");
-      setTasks(res.tasks);
+      const [projRes, taskRes] = await Promise.all([
+        internApiFetch<{ projects: StudentProjectSummary[] }>("/student/projects").catch(() => ({
+          projects: [],
+        })),
+        internApiFetch<{ tasks: InternDailyTaskItem[] }>("/student/tasks"),
+      ]);
+      const loadedProjects = projRes.projects || [];
+      setProjects(loadedProjects);
+      setSelectedAssignmentId((prev) => {
+        if (prev && loadedProjects.some((p) => p.assignment_id === prev)) return prev;
+        return loadedProjects[0]?.assignment_id || "";
+      });
+      setTasks(taskRes.tasks);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load daily tasks.");
@@ -69,40 +84,76 @@ function DailyTasksContent() {
 
   if (loading) {
     return (
-      <div className="py-16 flex items-center justify-center gap-2 text-sm text-zinc-600">
-        <Loader2 className="w-5 h-5 animate-spin text-[#6D28D9]" />
+      <div className="py-16 flex items-center justify-center gap-2 text-sm text-slate-600">
+        <Loader2 className="w-5 h-5 animate-spin text-[#1E56E8]" />
         <span>Loading daily tasks...</span>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-2xl border border-stone-200 p-6">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
-          Daily Assignments
-        </div>
-        <h1 className="font-intern-serif text-2xl font-bold text-zinc-900 mt-1">
-          Daily Tasks & Submissions
-        </h1>
-        <p className="text-xs text-zinc-600 mt-1">
-          Complete assigned daily tasks in your local environment and upload screenshot proof for administrator verification.
-        </p>
-      </div>
-
+    <div className="space-y-8">
       {error && (
         <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
           {error}
         </div>
       )}
 
-      {tasks.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          No active daily tasks are assigned right now.
-        </div>
-      ) : (
+      {/* Primary Project-Based Daily Task Workspace */}
+      {projects.length > 0 && selectedAssignmentId && (
         <div className="space-y-4">
-          {tasks.map((task) => {
+          {projects.length > 1 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 px-2">
+                <FolderKanban className="w-4 h-4 text-[#1E56E8]" />
+                <span>Projects:</span>
+              </span>
+              {projects.map((proj) => {
+                const active = proj.assignment_id === selectedAssignmentId;
+                return (
+                  <button
+                    key={proj.assignment_id}
+                    type="button"
+                    onClick={() => setSelectedAssignmentId(proj.assignment_id)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[#1E56E8] text-white"
+                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    }`}
+                  >
+                    {proj.project_name} ({proj.completed_days}/{proj.total_days})
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <ProjectDailyWorkspace assignmentId={selectedAssignmentId} />
+        </div>
+      )}
+
+      {/* Standalone Daily Assignments (if any, or empty state when neither projects nor tasks exist) */}
+      {(tasks.length > 0 || projects.length === 0) && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+              Daily Assignments
+            </div>
+            <h2 className="text-xl font-bold text-slate-900 mt-1">
+              {projects.length > 0 ? "Additional Daily Tasks" : "Daily Tasks & Submissions"}
+            </h2>
+            <p className="text-xs text-slate-600 mt-1">
+              Complete assigned daily tasks in your local environment and upload screenshot proof for administrator verification.
+            </p>
+          </div>
+
+          {tasks.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+              No active daily tasks are assigned right now.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {tasks.map((task) => {
             const canSubmit = task.status === "not_submitted" || task.status === "rejected";
             const isFormOpen = activeTaskId === task.id;
 
@@ -267,13 +318,21 @@ function DailyTasksContent() {
         </div>
       )}
     </div>
+  )}
+</div>
   );
 }
 
 export default function InternTasksPage() {
   return (
-    <InternShell requiredRole="student">
-      {() => <DailyTasksContent />}
+    <InternShell requiredRole="student" fullBleed>
+      {() => (
+        <div className="min-h-[calc(100vh-3.5rem)] bg-[#F4F7FB] py-6 px-4 sm:px-6">
+          <div className="max-w-7xl mx-auto">
+            <DailyTasksContent />
+          </div>
+        </div>
+      )}
     </InternShell>
   );
 }

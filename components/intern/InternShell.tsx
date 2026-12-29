@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   BookOpen,
   CalendarClock,
   CalendarDays,
@@ -22,7 +23,12 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useFullscreen } from "@/components/ui/FullscreenButton";
-import { getInternSession, logoutIntern } from "@/lib/intern/api";
+import {
+  exitInternPreview,
+  getInternSession,
+  isSidePreviewWindow,
+  logoutIntern,
+} from "@/lib/intern/api";
 import type { InternRole, InternUser } from "@/types/internship";
 
 interface InternShellProps {
@@ -41,10 +47,14 @@ export function InternShell({
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<InternUser | null>(null);
+  const [canReturnAdmin, setCanReturnAdmin] = useState(false);
+  const [returningAdmin, setReturningAdmin] = useState(false);
+  const [isSidePreview, setIsSidePreview] = useState(false);
   const [loading, setLoading] = useState(true);
   const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   useEffect(() => {
+    setIsSidePreview(isSidePreviewWindow());
     let cancelled = false;
     getInternSession()
       .then((session) => {
@@ -62,6 +72,7 @@ export function InternShell({
           return;
         }
         setUser(session.user);
+        setCanReturnAdmin(Boolean(session.can_return_admin));
         setLoading(false);
       })
       .catch(() => {
@@ -71,6 +82,16 @@ export function InternShell({
       cancelled = true;
     };
   }, [requiredRole, router]);
+
+  const handleReturnToAdmin = async () => {
+    setReturningAdmin(true);
+    try {
+      const res = await exitInternPreview();
+      router.replace(res.redirect_to || "/intern/admin/dashboard");
+    } catch {
+      setReturningAdmin(false);
+    }
+  };
 
   const handleLogout = async () => {
     await logoutIntern();
@@ -161,6 +182,18 @@ export function InternShell({
           <div className="flex items-center gap-2 shrink-0">
             {headerRightExtra}
 
+            {canReturnAdmin && !isSidePreview && (
+              <button
+                type="button"
+                onClick={handleReturnToAdmin}
+                disabled={returningAdmin}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{returningAdmin ? "Returning..." : "Back to Admin"}</span>
+              </button>
+            )}
+
             {user.role === "student" && (
               <div
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-xs font-bold"
@@ -171,36 +204,40 @@ export function InternShell({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={toggleFullscreen}
-              aria-label={isFullscreen ? "Exit Full Screen" : "Full screen"}
-              title={isFullscreen ? "Exit Full Screen (Esc)" : "Enter Full Screen"}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                isFullscreen
-                  ? "bg-[#6D28D9] text-white hover:bg-[#5B21B6]"
-                  : "bg-white text-zinc-900 hover:bg-zinc-100"
-              }`}
-            >
-              {isFullscreen ? (
-                <Minimize2 className="w-3.5 h-3.5" />
-              ) : (
-                <Maximize2 className="w-3.5 h-3.5" />
-              )}
-              <span className="hidden sm:inline">
-                {isFullscreen ? "Exit full" : "Full screen"}
-              </span>
-            </button>
+            {!isSidePreview && (
+              <>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  aria-label={isFullscreen ? "Exit Full Screen" : "Full screen"}
+                  title={isFullscreen ? "Exit Full Screen (Esc)" : "Enter Full Screen"}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    isFullscreen
+                      ? "bg-[#6D28D9] text-white hover:bg-[#5B21B6]"
+                      : "bg-white text-zinc-900 hover:bg-zinc-100"
+                  }`}
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {isFullscreen ? "Exit full" : "Full screen"}
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
-              title="Sign Out"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Sign out</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+                  title="Sign Out"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sign out</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 

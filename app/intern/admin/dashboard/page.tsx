@@ -12,6 +12,8 @@ import {
   Layers,
   LayoutDashboard,
   Loader2,
+  PanelRightClose,
+  PanelRightOpen,
   Share2,
   Shield,
   UserCheck,
@@ -22,6 +24,7 @@ import { AdminCurriculumTab } from "@/components/intern/admin/AdminCurriculumTab
 import { AdminCodingProblemsTab } from "@/components/intern/admin/AdminCodingProblemsTab";
 import { AdminDailyAndLinkedInReviewsTab } from "@/components/intern/admin/AdminDailyAndLinkedInReviewsTab";
 import { AdminProjectsTab } from "@/components/intern/admin/AdminProjectsTab";
+import { AdminSideInternPreview } from "@/components/intern/admin/AdminSideInternPreview";
 import { AdminStacksAndLibraryTab } from "@/components/intern/admin/AdminStacksAndLibraryTab";
 import { AdminStudentsTab } from "@/components/intern/admin/AdminStudentsTab";
 import { AdminStudentWorkspaceTab } from "@/components/intern/admin/AdminStudentWorkspaceTab";
@@ -63,6 +66,8 @@ interface AdminOverviewResponse {
 function AdminConsoleContent() {
   const [activeSection, setActiveSection] = useState<AdminSectionId>("dashboard");
   const [workspaceStudentId, setWorkspaceStudentId] = useState<string | null>(null);
+  const [sidePreviewOpen, setSidePreviewOpen] = useState(false);
+  const [sidePreviewInternId, setSidePreviewInternId] = useState<string | null>(null);
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [lmsOverview, setLmsOverview] = useState<AdminLmsOverviewResponse | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(true);
@@ -104,6 +109,11 @@ function AdminConsoleContent() {
   const openStudentWorkspace = (studentId: string, sub: "student_workspace" | "planner" = "student_workspace") => {
     setWorkspaceStudentId(studentId);
     setActiveSection(sub);
+  };
+
+  const openSidePreviewFor = (internId?: string | null) => {
+    setSidePreviewInternId(internId ?? "");
+    setSidePreviewOpen(true);
   };
 
   const navGroups: Array<{
@@ -164,21 +174,46 @@ function AdminConsoleContent() {
   const m = lmsOverview?.metrics;
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
-            <Shield className="w-4 h-4" />
-            <span>CodeXPETRA Internship Administration</span>
-          </div>
-          <h1 className="font-intern-serif text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
-            Learning, Project & Performance Control Center
-          </h1>
-          <p className="text-xs text-slate-600 mt-1">
-            Manage technology stacks, learning library, reusable project bank, daily coding problems, individual schedules, and reviews.
-          </p>
-        </div>
+    <div className={sidePreviewOpen ? "max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-5" : "max-w-7xl w-full mx-auto px-4 sm:px-6 py-7"}>
+      <div className={sidePreviewOpen ? "grid grid-cols-1 xl:grid-cols-12 gap-5 items-start" : ""}>
+        <div className={sidePreviewOpen ? "xl:col-span-7 space-y-5 min-w-0" : "space-y-6"}>
+          {/* Header Banner */}
+          <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+                <Shield className="w-4 h-4" />
+                <span>CodeXPETRA Internship Administration</span>
+              </div>
+              <h1 className="font-intern-serif text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
+                Learning, Project & Performance Control Center
+              </h1>
+              <p className="text-xs text-slate-600 mt-1">
+                Manage technology stacks, learning library, reusable project bank, daily coding problems, individual schedules, and reviews.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSidePreviewOpen((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                    sidePreviewOpen
+                      ? "bg-[#12131A] text-white"
+                      : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                  }`}
+                >
+                  {sidePreviewOpen ? (
+                    <>
+                      <PanelRightClose className="w-4 h-4" />
+                      <span>Close Side Intern View</span>
+                    </>
+                  ) : (
+                    <>
+                      <PanelRightOpen className="w-4 h-4" />
+                      <span>Intern View (Side Panel)</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
 
         {loadingOverview ? (
           <Loader2 className="w-5 h-5 animate-spin text-[#6D28D9]" />
@@ -357,6 +392,7 @@ function AdminConsoleContent() {
             <AdminStudentsTab
               onChanged={loadOverview}
               onOpenWorkspace={(sid) => openStudentWorkspace(sid, "student_workspace")}
+              onPreviewIntern={(sid) => openSidePreviewFor(sid)}
             />
           )}
 
@@ -422,13 +458,27 @@ function AdminConsoleContent() {
           )}
         </div>
       </div>
+        </div>
+
+        {/* Right Sticky Side-by-Side Live Intern Preview */}
+        {sidePreviewOpen && (
+          <div className="xl:col-span-5 min-w-0">
+            <AdminSideInternPreview
+              students={lmsOverview?.filters.students || []}
+              initialInternId={sidePreviewInternId}
+              onInternCreated={loadOverview}
+              onClose={() => setSidePreviewOpen(false)}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 export default function InternAdminDashboardPage() {
   return (
-    <InternShell requiredRole="admin">
+    <InternShell requiredRole="admin" fullBleed>
       {() => <AdminConsoleContent />}
     </InternShell>
   );

@@ -2,6 +2,10 @@ import type { NextRequest, NextResponse } from "next/server";
 
 export const INTERN_ACCESS_COOKIE = "intern_access_token";
 export const INTERN_REFRESH_COOKIE = "intern_refresh_token";
+export const INTERN_PREVIEW_ACCESS_COOKIE = "intern_preview_access_token";
+export const INTERN_PREVIEW_REFRESH_COOKIE = "intern_preview_refresh_token";
+export const INTERN_ADMIN_RETURN_ACCESS_COOKIE = "intern_admin_return_access";
+export const INTERN_ADMIN_RETURN_REFRESH_COOKIE = "intern_admin_return_refresh";
 
 export function getInternBackendUrl(): string {
   return (
@@ -19,21 +23,23 @@ export function isSecureInternRequest(request: NextRequest): boolean {
   return proto === "https" || configuredAppUrl.startsWith("https://");
 }
 
-export function setInternAuthCookies(
+function setTokenPair(
   response: NextResponse,
   request: NextRequest,
+  accessCookie: string,
+  refreshCookie: string,
   accessToken: string,
   refreshToken: string
 ): void {
   const secure = isSecureInternRequest(request);
-  response.cookies.set(INTERN_ACCESS_COOKIE, accessToken, {
+  response.cookies.set(accessCookie, accessToken, {
     httpOnly: true,
     secure,
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 30,
   });
-  response.cookies.set(INTERN_REFRESH_COOKIE, refreshToken, {
+  response.cookies.set(refreshCookie, refreshToken, {
     httpOnly: true,
     secure,
     sameSite: "lax",
@@ -42,12 +48,13 @@ export function setInternAuthCookies(
   });
 }
 
-export function clearInternAuthCookies(
+function clearCookieNames(
   response: NextResponse,
-  request: NextRequest
+  request: NextRequest,
+  names: string[]
 ): void {
   const secure = isSecureInternRequest(request);
-  for (const name of [INTERN_ACCESS_COOKIE, INTERN_REFRESH_COOKIE]) {
+  for (const name of names) {
     response.cookies.set(name, "", {
       httpOnly: true,
       secure,
@@ -56,6 +63,86 @@ export function clearInternAuthCookies(
       maxAge: 0,
     });
   }
+}
+
+export function setInternAuthCookies(
+  response: NextResponse,
+  request: NextRequest,
+  accessToken: string,
+  refreshToken: string
+): void {
+  setTokenPair(
+    response,
+    request,
+    INTERN_ACCESS_COOKIE,
+    INTERN_REFRESH_COOKIE,
+    accessToken,
+    refreshToken
+  );
+}
+
+export function clearInternAuthCookies(
+  response: NextResponse,
+  request: NextRequest
+): void {
+  clearCookieNames(response, request, [
+    INTERN_ACCESS_COOKIE,
+    INTERN_REFRESH_COOKIE,
+    INTERN_ADMIN_RETURN_ACCESS_COOKIE,
+    INTERN_ADMIN_RETURN_REFRESH_COOKIE,
+  ]);
+}
+
+export function setInternPreviewCookies(
+  response: NextResponse,
+  request: NextRequest,
+  accessToken: string,
+  refreshToken: string
+): void {
+  setTokenPair(
+    response,
+    request,
+    INTERN_PREVIEW_ACCESS_COOKIE,
+    INTERN_PREVIEW_REFRESH_COOKIE,
+    accessToken,
+    refreshToken
+  );
+}
+
+export function clearInternPreviewCookies(
+  response: NextResponse,
+  request: NextRequest
+): void {
+  clearCookieNames(response, request, [
+    INTERN_PREVIEW_ACCESS_COOKIE,
+    INTERN_PREVIEW_REFRESH_COOKIE,
+  ]);
+}
+
+export function setAdminReturnCookies(
+  response: NextResponse,
+  request: NextRequest,
+  accessToken: string,
+  refreshToken: string
+): void {
+  setTokenPair(
+    response,
+    request,
+    INTERN_ADMIN_RETURN_ACCESS_COOKIE,
+    INTERN_ADMIN_RETURN_REFRESH_COOKIE,
+    accessToken,
+    refreshToken
+  );
+}
+
+export function clearAdminReturnCookies(
+  response: NextResponse,
+  request: NextRequest
+): void {
+  clearCookieNames(response, request, [
+    INTERN_ADMIN_RETURN_ACCESS_COOKIE,
+    INTERN_ADMIN_RETURN_REFRESH_COOKIE,
+  ]);
 }
 
 export async function refreshInternSession(refreshToken: string) {

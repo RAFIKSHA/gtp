@@ -16,7 +16,8 @@ from rest_framework.decorators import (
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
-from apps.internship.auth import InternshipJWTAuthentication
+from apps.internship.auth import InternshipJWTAuthentication, issue_intern_session
+from apps.internship.serializers import InternUserSerializer
 from apps.internship.models import (
     CodingProblem,
     DailyProblemSet,
@@ -1848,3 +1849,60 @@ def student_project_repo_submit(request, assignment_id):
 def student_performance_summary(request):
     intern: InternProfile = request.intern_profile
     return Response({"performance": _build_student_performance_stats(intern)}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+def admin_impersonate_intern(request):
+    """
+    Issues a student-scoped InternSession for Admin live preview / testing.
+    If intern_id is omitted, ensures a dedicated Admin Sandbox Intern account exists.
+    """
+    from django.contrib.auth import get_user_model
+
+    intern_id = (request.data.get("intern_id") or "").strip()
+    admin_prof: InternProfile = request.intern_profile
+
+    if intern_id:
+        target = InternProfile.objects.select_related("user").filter(id=intern_id, role="student").first()
+        if not target:
+            return Response({"detail": "Student intern profile not found."}, status=status.HTTP_404_NOT_FOUND)
+    else:
+        User = get_user_model()
+        sandbox_username = f"{admin_prof.user.username}_intern"[:140]
+        sandbox_email = f"intern+{admin_prof.user.username}@codexpetra.com".lower()
+        target = InternProfile.objects.select_related("user").filter(user__username=sandbox_username).first()
+        if not target:
+            with transaction.atomic():
+                user = User.objects.filter(username=sandbox_username).first()
+                if not user:
+                    user = User.objects.create_user(
+                        username=sandbox_username,
+                        email=sandbox_email,
+                        password=uuid.uuid4().hex,
+                        first_name=f"{admin_prof.full_name} (Intern)"[:150],
+                        is_active=True,
+                        is_staff=False,
+                    )
+                target, _ = InternProfile.objects.get_or_create(
+                    user=user,
+                    defaults={
+                        "role": "student",
+                        "full_name": f"{admin_prof.full_name} (Intern)",
+                        "email": sandbox_email,
+                        "track": "Full-Stack Engineering",
+                        "batch": "Admin Sandbox",
+                        "is_active": True,
+                    },
+                )
+
+    tokens = issue_intern_session(target)
+    return Response(
+        {
+            **tokens,
+            "user": InternUserSerializer(target).data,
+            "redirect_to": "/intern/dashboard",
+        },
+        status=status.HTTP_200_OK,
+    )

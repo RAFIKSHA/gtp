@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
+  Eye,
   KeyRound,
   Loader2,
   Plus,
@@ -26,9 +27,14 @@ interface StudentRow extends InternUser {
 interface AdminStudentsTabProps {
   onChanged: () => void;
   onOpenWorkspace?: (studentId: string) => void;
+  onPreviewIntern?: (studentId: string) => void;
 }
 
-export function AdminStudentsTab({ onChanged, onOpenWorkspace }: AdminStudentsTabProps) {
+export function AdminStudentsTab({
+  onChanged,
+  onOpenWorkspace,
+  onPreviewIntern,
+}: AdminStudentsTabProps) {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -300,6 +306,17 @@ export function AdminStudentsTab({ onChanged, onOpenWorkspace }: AdminStudentsTa
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        {onPreviewIntern && (
+                          <button
+                            type="button"
+                            onClick={() => onPreviewIntern(st.id)}
+                            title="Live Side Preview as this Intern"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>View</span>
+                          </button>
+                        )}
                         {onOpenWorkspace && (
                           <button
                             type="button"

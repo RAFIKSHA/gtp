@@ -984,3 +984,22 @@ class LmsEcosystemEndToEndTests(TestCase):
         rep = self.client.get("/api/v1/intern/admin/performance-reports/", **admin_headers)
         self.assertEqual(rep.status_code, 200)
         self.assertGreaterEqual(len(rep.json()["reports"]), 2)
+
+        # Admin sandbox intern preview & student impersonation guard
+        self.assertEqual(
+            self.client.post("/api/v1/intern/admin/impersonate-intern/", {}, format="json", **r_headers).status_code,
+            403,
+        )
+        imp_res = self.client.post(
+            "/api/v1/intern/admin/impersonate-intern/",
+            {},
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(imp_res.status_code, 200, imp_res.content)
+        self.assertEqual(imp_res.json()["user"]["role"], "student")
+        sandbox_headers = {"HTTP_AUTHORIZATION": f"Bearer {imp_res.json()['access_token']}"}
+        self.assertEqual(
+            self.client.get("/api/v1/intern/student/lms/dashboard/", **sandbox_headers).status_code,
+            200,
+        )

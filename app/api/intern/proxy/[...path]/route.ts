@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   clearInternAuthCookies,
+  clearInternPreviewCookies,
   getInternBackendUrl,
   INTERN_ACCESS_COOKIE,
+  INTERN_PREVIEW_ACCESS_COOKIE,
+  INTERN_PREVIEW_REFRESH_COOKIE,
   INTERN_REFRESH_COOKIE,
   refreshInternSession,
   setInternAuthCookies,
+  setInternPreviewCookies,
 } from "@/lib/intern/session";
 
 async function handleInternProxy(
@@ -23,8 +27,12 @@ async function handleInternProxy(
   const bodyPayload =
     rawRequestBody && rawRequestBody.byteLength > 0 ? rawRequestBody : undefined;
 
-  let accessToken = request.cookies.get(INTERN_ACCESS_COOKIE)?.value;
-  const refreshToken = request.cookies.get(INTERN_REFRESH_COOKIE)?.value;
+  const isSidePreview = request.headers.get("x-intern-preview") === "1";
+  const accessCookieName = isSidePreview ? INTERN_PREVIEW_ACCESS_COOKIE : INTERN_ACCESS_COOKIE;
+  const refreshCookieName = isSidePreview ? INTERN_PREVIEW_REFRESH_COOKIE : INTERN_REFRESH_COOKIE;
+
+  let accessToken = request.cookies.get(accessCookieName)?.value;
+  const refreshToken = request.cookies.get(refreshCookieName)?.value;
   let rotatedTokens: { access_token: string; refresh_token: string } | null = null;
 
   if (!accessToken && refreshToken) {
@@ -78,9 +86,17 @@ async function handleInternProxy(
   });
 
   if (rotatedTokens) {
-    setInternAuthCookies(response, request, rotatedTokens.access_token, rotatedTokens.refresh_token);
+    if (isSidePreview) {
+      setInternPreviewCookies(response, request, rotatedTokens.access_token, rotatedTokens.refresh_token);
+    } else {
+      setInternAuthCookies(response, request, rotatedTokens.access_token, rotatedTokens.refresh_token);
+    }
   } else if (backendRes.status === 401) {
-    clearInternAuthCookies(response, request);
+    if (isSidePreview) {
+      clearInternPreviewCookies(response, request);
+    } else {
+      clearInternAuthCookies(response, request);
+    }
   }
 
   return response;

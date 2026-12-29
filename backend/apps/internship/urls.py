@@ -96,6 +96,7 @@ urlpatterns = [
     path("admin/linkedin-submissions/", lms_views.admin_linkedin_submissions_list, name="intern-admin-linkedin-submissions"),
     path("admin/linkedin-submissions/<uuid:submission_id>/review/", lms_views.admin_review_linkedin_submission, name="intern-admin-linkedin-submission-review"),
     path("admin/performance-reports/", lms_views.admin_performance_reports, name="intern-admin-performance-reports"),
+    path("admin/impersonate-intern/", lms_views.admin_impersonate_intern, name="intern-admin-impersonate-intern"),
 
     # LMS Ecosystem - Student
     path("student/lms/dashboard/", lms_views.student_lms_dashboard, name="intern-student-lms-dashboard"),

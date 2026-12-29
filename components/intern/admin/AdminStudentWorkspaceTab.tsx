@@ -107,6 +107,12 @@ export function AdminStudentWorkspaceTab({
   const [selectedDayNum, setSelectedDayNum] = useState<number>(1);
   const [dayDate, setDayDate] = useState("");
   const [dayTitle, setDayTitle] = useState("");
+  const [dayStartTime, setDayStartTime] = useState("10:00");
+  const [dayEndTime, setDayEndTime] = useState("12:00");
+  const [dayDurationMins, setDayDurationMins] = useState("120");
+  const [dayTimingNote, setDayTimingNote] = useState("");
+  const [daySyllabusSubjectId, setDaySyllabusSubjectId] = useState("");
+  const [daySyllabusChapterIds, setDaySyllabusChapterIds] = useState<string[]>([]);
   const [dayLearningIds, setDayLearningIds] = useState<string[]>([]);
   const [dayPracticeChapId, setDayPracticeChapId] = useState("");
   const [dayProblemIds, setDayProblemIds] = useState<string[]>([]);
@@ -196,6 +202,12 @@ export function AdminStudentWorkspaceTab({
     if (found) {
       setDayDate(found.scheduled_date || "");
       setDayTitle(found.title || `Day ${String(selectedDayNum).padStart(2, "0")}`);
+      setDayStartTime(found.start_time || "10:00");
+      setDayEndTime(found.end_time || "12:00");
+      setDayDurationMins(String(found.learning_duration_minutes || 120));
+      setDayTimingNote(found.timing_note || "");
+      setDaySyllabusSubjectId(found.syllabus_subject?.id || "");
+      setDaySyllabusChapterIds((found.syllabus_chapters || []).map((c) => c.id));
       setDayLearningIds((found.learning_modules || []).map((m) => m.id));
       setDayPracticeChapId(found.linked_practice_chapter?.id || "");
       setDayProblemIds((found.coding_problems || []).map((p) => p.problem_id));
@@ -209,6 +221,12 @@ export function AdminStudentWorkspaceTab({
     } else {
       setDayDate("");
       setDayTitle(`Day ${String(selectedDayNum).padStart(2, "0")}`);
+      setDayStartTime("10:00");
+      setDayEndTime("12:00");
+      setDayDurationMins("120");
+      setDayTimingNote("");
+      setDaySyllabusSubjectId("");
+      setDaySyllabusChapterIds([]);
       setDayLearningIds([]);
       setDayPracticeChapId("");
       setDayProblemIds([]);
@@ -316,6 +334,12 @@ export function AdminStudentWorkspaceTab({
         body: JSON.stringify({
           scheduled_date: dayDate || null,
           title: dayTitle.trim() || `Day ${String(selectedDayNum).padStart(2, "0")}`,
+          start_time: dayStartTime.trim(),
+          end_time: dayEndTime.trim(),
+          learning_duration_minutes: Math.max(15, Number(dayDurationMins) || 120),
+          timing_note: dayTimingNote.trim(),
+          syllabus_subject_id: daySyllabusSubjectId || null,
+          syllabus_chapter_ids: daySyllabusChapterIds,
           learning_module_ids: dayLearningIds,
           linked_practice_chapter_id: dayPracticeChapId || null,
           coding_problem_ids: dayProblemIds,
@@ -911,6 +935,14 @@ export function AdminStudentWorkspaceTab({
                         <div className={`text-[11px] truncate mt-0.5 ${active ? "text-white" : "text-slate-600"}`}>
                           {existing?.title || "Configure day plan"}
                         </div>
+                        {existing && (existing.start_time || existing.learning_duration_minutes) && (
+                          <div className={`text-[10px] truncate mt-0.5 ${active ? "text-violet-200" : "text-slate-500"}`}>
+                            {existing.start_time && existing.end_time
+                              ? `${existing.start_time}–${existing.end_time}`
+                              : `${existing.learning_duration_minutes}m`}
+                            {existing.syllabus_subject ? ` · ${existing.syllabus_subject.title.split(":")[0]}` : ""}
+                          </div>
+                        )}
                       </button>
                     );
                   })}
@@ -959,29 +991,91 @@ export function AdminStudentWorkspaceTab({
                   </div>
                 </div>
 
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Start Time</label>
+                    <input
+                      type="time"
+                      value={dayStartTime}
+                      onChange={(e) => setDayStartTime(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">End Time</label>
+                    <input
+                      type="time"
+                      value={dayEndTime}
+                      onChange={(e) => setDayEndTime(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Duration (mins)</label>
+                    <input
+                      type="number"
+                      min={15}
+                      step={15}
+                      value={dayDurationMins}
+                      onChange={(e) => setDayDurationMins(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Timing Note</label>
+                    <input
+                      type="text"
+                      value={dayTimingNote}
+                      onChange={(e) => setDayTimingNote(e.target.value)}
+                      placeholder="e.g. Live + Practice"
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Learning Modules</label>
-                    <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1">
-                      {allModules.map((m) => (
-                        <label key={m.id} className="flex items-center gap-2 text-xs px-1 py-0.5 cursor-pointer">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Syllabus Subject</label>
+                    <select
+                      value={daySyllabusSubjectId}
+                      onChange={(e) => {
+                        setDaySyllabusSubjectId(e.target.value);
+                        setDaySyllabusChapterIds([]);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white mb-2"
+                    >
+                      <option value="">Select Syllabus Subject (01–15)</option>
+                      {practiceIndex.map((pm) => (
+                        <option key={pm.id} value={pm.id}>
+                          {pm.title}
+                        </option>
+                      ))}
+                    </select>
+
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Syllabus Chapters</label>
+                    <div className="max-h-28 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1">
+                      {(practiceIndex.find((p) => p.id === daySyllabusSubjectId)?.chapters || []).map((ch) => (
+                        <label key={ch.id} className="flex items-center gap-2 text-xs px-1 py-0.5 cursor-pointer">
                           <input
                             type="checkbox"
-                            checked={dayLearningIds.includes(m.id)}
+                            checked={daySyllabusChapterIds.includes(ch.id)}
                             onChange={(e) =>
-                              setDayLearningIds((prev) =>
-                                e.target.checked ? [...prev, m.id] : prev.filter((id) => id !== m.id)
+                              setDaySyllabusChapterIds((prev) =>
+                                e.target.checked ? [...prev, ch.id] : prev.filter((id) => id !== ch.id)
                               )
                             }
                           />
-                          <span>{m.title}</span>
+                          <span>{ch.title}</span>
                         </label>
                       ))}
+                      {!daySyllabusSubjectId && (
+                        <p className="text-[11px] text-slate-400 px-1">Pick a subject above to check chapters.</p>
+                      )}
                     </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Daily Coding Problems</label>
-                    <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1">
+                    <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1">
                       {allProblems.map((p) => (
                         <label key={p.id} className="flex items-center gap-2 text-xs px-1 py-0.5 cursor-pointer">
                           <input

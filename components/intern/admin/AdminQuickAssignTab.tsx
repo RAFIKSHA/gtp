@@ -5,10 +5,12 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
+  Clock,
   Code2,
   Edit3,
   FolderKanban,
   Loader2,
+  Plus,
   Rocket,
   Save,
   Trash2,
@@ -28,6 +30,32 @@ import type {
 interface AdminQuickAssignTabProps {
   onChanged: () => void;
   onDoneGoToReview?: () => void;
+}
+
+interface SyllabusChapterRef {
+  id: string;
+  title: string;
+  order_index?: number;
+  step_count?: number;
+}
+
+interface SyllabusSubjectRef {
+  id: string;
+  title: string;
+  track: string;
+  estimated_hours?: number;
+  chapters: SyllabusChapterRef[];
+}
+
+interface SyllabusDayDraft {
+  day_number: number;
+  title: string;
+  syllabus_subject_id: string;
+  syllabus_chapter_ids: string[];
+  start_time: string;
+  end_time: string;
+  learning_duration_minutes: number;
+  timing_note: string;
 }
 
 interface WorkspaceEditPayload {
@@ -78,12 +106,15 @@ function parseRowsCount(text: string): Array<{ day: number; title: string; outpu
 }
 
 export function AdminQuickAssignTab({ onChanged, onDoneGoToReview }: AdminQuickAssignTabProps) {
-  const [mode, setMode] = useState<"project_track" | "existing_content" | "edit_assigned">("project_track");
+  const [mode, setMode] = useState<
+    "syllabus_timing" | "project_track" | "existing_content" | "edit_assigned"
+  >("syllabus_timing");
   const [students, setStudents] = useState<InternUser[]>([]);
   const [stacks, setStacks] = useState<TechnologyStackItem[]>([]);
   const [projects, setProjects] = useState<InternProjectAdmin[]>([]);
   const [modules, setModules] = useState<LearningModuleItem[]>([]);
   const [problems, setProblems] = useState<CodingProblemItem[]>([]);
+  const [syllabusSubjects, setSyllabusSubjects] = useState<SyllabusSubjectRef[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -94,6 +125,16 @@ export function AdminQuickAssignTab({ onChanged, onDoneGoToReview }: AdminQuickA
   const [selectedInternIds, setSelectedInternIds] = useState<string[]>([]);
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
   const [numDays, setNumDays] = useState("15");
+
+  // Syllabus + Day-Wise Timing fields
+  const [defaultStartTime, setDefaultStartTime] = useState("10:00");
+  const [defaultEndTime, setDefaultEndTime] = useState("12:00");
+  const [defaultDurationMins, setDefaultDurationMins] = useState("120");
+  const [defaultTimingNote, setDefaultTimingNote] = useState("2 hrs Daily Concept + Lab");
+  const [pickedSubjectIds, setPickedSubjectIds] = useState<string[]>([]);
+  const [syllabusDays, setSyllabusDays] = useState<SyllabusDayDraft[]>([]);
+  const [unlockScheduledChapters, setUnlockScheduledChapters] = useState(true);
+  const [replaceExistingSchedule, setReplaceExistingSchedule] = useState(false);
 
   const [projName, setProjName] = useState("");
   const [projDesc, setProjDesc] = useState("");
@@ -119,12 +160,13 @@ export function AdminQuickAssignTab({ onChanged, onDoneGoToReview }: AdminQuickA
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [sRes, stRes, prRes, lmRes, cpRes] = await Promise.all([
+      const [sRes, stRes, prRes, lmRes, cpRes, sylRes] = await Promise.all([
         internApiFetch<{ students: InternUser[] }>("/admin/students"),
         internApiFetch<{ stacks: TechnologyStackItem[] }>("/admin/stacks"),
         internApiFetch<{ projects: InternProjectAdmin[] }>("/admin/projects"),
         internApiFetch<{ modules: LearningModuleItem[] }>("/admin/learning-modules"),
         internApiFetch<{ problems: CodingProblemItem[] }>("/admin/coding-problems"),
+        internApiFetch<{ practice_modules: SyllabusSubjectRef[] }>("/admin/practice-modules-index"),
       ]);
       const stList = sRes.students || [];
       setStudents(stList);
@@ -132,6 +174,7 @@ export function AdminQuickAssignTab({ onChanged, onDoneGoToReview }: AdminQuickA
       setProjects(prRes.projects || []);
       setModules(lmRes.modules || []);
       setProblems(cpRes.problems || []);
+      setSyllabusSubjects(sylRes.practice_modules || []);
       setEditStudentId((prev) => (prev && stList.some((s) => s.id === prev) ? prev : stList[0]?.id || ""));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load setup options.");
@@ -185,6 +228,121 @@ export function AdminQuickAssignTab({ onChanged, onDoneGoToReview }: AdminQuickA
   };
 
   const parsedPreview = parseRowsCount(rawSchedule);
+
+  const buildSyllabusDraft = (granularity: "chapters" | "subjects") => {
+    const chosen =
+      pickedSubjectIds.length > 0
+        ? syllabusSubjects.filter((s) => pickedSubjectIds.includes(s.id))
+        : syllabusSubjects;
+    const dur = Math.max(15, Number(defaultDurationMins) || 120);
+    const rows: SyllabusDayDraft[] = [];
+    let day = 1;
+
+    if (granularity === "subjects") {
+      for (const subj of chosen) {
+        rows.push({
+          day_number: day++,
+          title: subj.title,
+          syllabus_subject_id: subj.id,
+          syllabus_chapter_ids: subj.chapters.map((c) => c.id),
+          start_time: defaultStartTime,
+          end_time: defaultEndTime,
+          learning_duration_minutes: dur,
+          timing_note: defaultTimingNote,
+        });
+      }
+    } else {
+      for (const subj of chosen) {
+        if (subj.chapters.length === 0) {
+          rows.push({
+            day_number: day++,
+            title: subj.title,
+            syllabus_subject_id: subj.id,
+            syllabus_chapter_ids: [],
+            start_time: defaultStartTime,
+            end_time: defaultEndTime,
+            learning_duration_minutes: dur,
+            timing_note: defaultTimingNote,
+          });
+        } else {
+          for (const ch of subj.chapters) {
+            rows.push({
+              day_number: day++,
+              title: `${subj.title.split(":")[0]}: ${ch.title}`,
+              syllabus_subject_id: subj.id,
+              syllabus_chapter_ids: [ch.id],
+              start_time: defaultStartTime,
+              end_time: defaultEndTime,
+              learning_duration_minutes: dur,
+              timing_note: defaultTimingNote,
+            });
+          }
+        }
+      }
+    }
+
+    setSyllabusDays(rows);
+    if (rows.length > 0) setNumDays(String(rows.length));
+  };
+
+  const addBlankSyllabusDay = () => {
+    const nextDay =
+      syllabusDays.length > 0
+        ? Math.max(...syllabusDays.map((d) => d.day_number)) + 1
+        : 1;
+    const firstSubj = syllabusSubjects[0];
+    setSyllabusDays((prev) => [
+      ...prev,
+      {
+        day_number: nextDay,
+        title: firstSubj ? firstSubj.title : `Day ${String(nextDay).padStart(2, "0")}`,
+        syllabus_subject_id: firstSubj?.id || "",
+        syllabus_chapter_ids: firstSubj?.chapters[0] ? [firstSubj.chapters[0].id] : [],
+        start_time: defaultStartTime,
+        end_time: defaultEndTime,
+        learning_duration_minutes: Math.max(15, Number(defaultDurationMins) || 120),
+        timing_note: defaultTimingNote,
+      },
+    ]);
+  };
+
+  const handleAssignSyllabusPlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedInternIds.length === 0) {
+      setErrorMsg("Select at least one intern first.");
+      return;
+    }
+    if (syllabusDays.length === 0) {
+      setErrorMsg("Generate or add at least one day row below before saving.");
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await internApiFetch<{ detail: string }>("/admin/schedule/assign-syllabus", {
+        method: "POST",
+        body: JSON.stringify({
+          intern_ids: selectedInternIds,
+          start_date: startDate || null,
+          default_start_time: defaultStartTime,
+          default_end_time: defaultEndTime,
+          default_duration_minutes: Math.max(15, Number(defaultDurationMins) || 120),
+          default_timing_note: defaultTimingNote,
+          replace_existing: replaceExistingSchedule,
+          unlock_chapters: unlockScheduledChapters,
+          days: syllabusDays,
+        }),
+      });
+      setSuccessMsg(res.detail);
+      onChanged();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to assign daily syllabus plan.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleAssignProjectTrack = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -440,6 +598,19 @@ export function AdminQuickAssignTab({ onChanged, onDoneGoToReview }: AdminQuickA
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
+            onClick={() => setMode("syllabus_timing")}
+            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
+              mode === "syllabus_timing"
+                ? "bg-[#6D28D9] text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            <span>Syllabus + Day-Wise Timing</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setMode("project_track")}
             className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
               mode === "project_track"
@@ -448,7 +619,7 @@ export function AdminQuickAssignTab({ onChanged, onDoneGoToReview }: AdminQuickA
             }`}
           >
             <FolderKanban className="w-4 h-4" />
-            <span>Paste Day-Wise Track (N Days)</span>
+            <span>Paste Project Track (N Days)</span>
           </button>
 
           <button
@@ -461,7 +632,7 @@ export function AdminQuickAssignTab({ onChanged, onDoneGoToReview }: AdminQuickA
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            <span>Assign Existing Content</span>
+            <span>Assign Problems &amp; Projects</span>
           </button>
 
           <button
@@ -590,6 +761,329 @@ export function AdminQuickAssignTab({ onChanged, onDoneGoToReview }: AdminQuickA
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODE 0: SYLLABUS + DAY-WISE TIMING */}
+      {mode === "syllabus_timing" && (
+        <form onSubmit={handleAssignSyllabusPlan} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Step 2: Connect Syllabus Subjects &amp; Set Day-Wise Timing
+              </h3>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Pick subjects from the 15-subject syllabus, set daily learning slot &amp; duration, and auto-build your day-wise calendar.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => buildSyllabusDraft("chapters")}
+                className="px-3.5 py-2 rounded-xl bg-violet-50 border border-violet-200 text-xs font-bold text-[#6D28D9] hover:bg-violet-100 cursor-pointer"
+              >
+                Auto-Build (1 Chapter / Day)
+              </button>
+              <button
+                type="button"
+                onClick={() => buildSyllabusDraft("subjects")}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 hover:bg-slate-200 cursor-pointer"
+              >
+                Auto-Build (1 Subject / Day)
+              </button>
+            </div>
+          </div>
+
+          {/* Daily Slot Timing Defaults */}
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Daily Start Time</label>
+              <input
+                type="time"
+                value={defaultStartTime}
+                onChange={(e) => setDefaultStartTime(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Daily End Time</label>
+              <input
+                type="time"
+                value={defaultEndTime}
+                onChange={(e) => setDefaultEndTime(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Duration (mins)</label>
+              <input
+                type="number"
+                min={15}
+                step={15}
+                value={defaultDurationMins}
+                onChange={(e) => setDefaultDurationMins(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Timing Note</label>
+              <input
+                type="text"
+                value={defaultTimingNote}
+                onChange={(e) => setDefaultTimingNote(e.target.value)}
+                placeholder="e.g. 2 hrs Daily Learning"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Syllabus Subject Multi-Select */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-semibold text-slate-700">
+                Select Subjects to Include ({pickedSubjectIds.length === 0 ? "All " + syllabusSubjects.length + " Subjects" : `${pickedSubjectIds.length} Selected`})
+              </label>
+              {pickedSubjectIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPickedSubjectIds([])}
+                  className="text-xs font-semibold text-[#6D28D9] hover:underline cursor-pointer"
+                >
+                  Clear Selection
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto border border-slate-200 rounded-xl p-3">
+              {syllabusSubjects.map((s) => {
+                const checked = pickedSubjectIds.includes(s.id);
+                return (
+                  <label
+                    key={s.id}
+                    className={`flex items-start gap-2 p-2 rounded-lg border text-xs cursor-pointer ${
+                      checked ? "bg-violet-50 border-[#6D28D9]" : "bg-white border-slate-200"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setPickedSubjectIds((prev) =>
+                          e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)
+                        )
+                      }
+                      className="mt-0.5 accent-[#6D28D9]"
+                    />
+                    <span>
+                      <strong className="text-slate-900">{s.title}</strong>
+                      <span className="block text-[11px] text-slate-500">{s.chapters.length} modules</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Editable Day-Wise Rows */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-slate-900">
+                Day-Wise Learning &amp; Timing Plan ({syllabusDays.length} Days)
+              </span>
+              <button
+                type="button"
+                onClick={addBlankSyllabusDay}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Day Row</span>
+              </button>
+            </div>
+
+            {syllabusDays.length === 0 ? (
+              <div className="p-5 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                Click <strong>Auto-Build (1 Chapter / Day)</strong>, <strong>Auto-Build (1 Subject / Day)</strong>, or <strong>Add Day Row</strong> to populate your schedule.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                {syllabusDays.map((row, idx) => {
+                  const rowSubj = syllabusSubjects.find((s) => s.id === row.syllabus_subject_id);
+                  return (
+                    <div
+                      key={`${row.day_number}-${idx}`}
+                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 lg:grid-cols-12 gap-2 items-center"
+                    >
+                      <div className="lg:col-span-1">
+                        <label className="block text-[10px] font-bold text-slate-500">Day</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={row.day_number}
+                          onChange={(e) => {
+                            const val = Math.max(1, Number(e.target.value) || 1);
+                            setSyllabusDays((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, day_number: val } : r))
+                            );
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold"
+                        />
+                      </div>
+
+                      <div className="lg:col-span-3">
+                        <label className="block text-[10px] font-bold text-slate-500">Subject</label>
+                        <select
+                          value={row.syllabus_subject_id}
+                          onChange={(e) => {
+                            const nextSubjId = e.target.value;
+                            const sObj = syllabusSubjects.find((s) => s.id === nextSubjId);
+                            setSyllabusDays((prev) =>
+                              prev.map((r, i) =>
+                                i === idx
+                                  ? {
+                                      ...r,
+                                      syllabus_subject_id: nextSubjId,
+                                      syllabus_chapter_ids: sObj?.chapters[0] ? [sObj.chapters[0].id] : [],
+                                      title: sObj ? sObj.title : r.title,
+                                    }
+                                  : r
+                              )
+                            );
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                        >
+                          <option value="">Select Subject</option>
+                          {syllabusSubjects.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="lg:col-span-3">
+                        <label className="block text-[10px] font-bold text-slate-500">Chapter / Module</label>
+                        <select
+                          value={row.syllabus_chapter_ids[0] || ""}
+                          onChange={(e) => {
+                            const cid = e.target.value;
+                            const chObj = rowSubj?.chapters.find((c) => c.id === cid);
+                            setSyllabusDays((prev) =>
+                              prev.map((r, i) =>
+                                i === idx
+                                  ? {
+                                      ...r,
+                                      syllabus_chapter_ids: cid ? [cid] : [],
+                                      title: chObj ? `${rowSubj?.title.split(":")[0]}: ${chObj.title}` : r.title,
+                                    }
+                                  : r
+                              )
+                            );
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                        >
+                          <option value="">All Chapters in Subject</option>
+                          {(rowSubj?.chapters || []).map((ch) => (
+                            <option key={ch.id} value={ch.id}>
+                              {ch.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="lg:col-span-2 grid grid-cols-2 gap-1.5">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500">Start</label>
+                          <input
+                            type="time"
+                            value={row.start_time}
+                            onChange={(e) =>
+                              setSyllabusDays((prev) =>
+                                prev.map((r, i) => (i === idx ? { ...r, start_time: e.target.value } : r))
+                              )
+                            }
+                            className="w-full px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500">End</label>
+                          <input
+                            type="time"
+                            value={row.end_time}
+                            onChange={(e) =>
+                              setSyllabusDays((prev) =>
+                                prev.map((r, i) => (i === idx ? { ...r, end_time: e.target.value } : r))
+                              )
+                            }
+                            className="w-full px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="lg:col-span-2">
+                        <label className="block text-[10px] font-bold text-slate-500">Mins</label>
+                        <input
+                          type="number"
+                          min={15}
+                          step={15}
+                          value={row.learning_duration_minutes}
+                          onChange={(e) =>
+                            setSyllabusDays((prev) =>
+                              prev.map((r, i) =>
+                                i === idx
+                                  ? { ...r, learning_duration_minutes: Math.max(15, Number(e.target.value) || 60) }
+                                  : r
+                              )
+                            )
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                      </div>
+
+                      <div className="lg:col-span-1 flex justify-end pt-3">
+                        <button
+                          type="button"
+                          onClick={() => setSyllabusDays((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 cursor-pointer"
+                          title="Remove day row"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-6 pt-1 text-xs font-semibold text-slate-700">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={unlockScheduledChapters}
+                onChange={(e) => setUnlockScheduledChapters(e.target.checked)}
+                className="accent-[#6D28D9]"
+              />
+              <span>Unlock scheduled chapters so students can study immediately</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={replaceExistingSchedule}
+                onChange={(e) => setReplaceExistingSchedule(e.target.checked)}
+                className="accent-[#6D28D9]"
+              />
+              <span>Replace existing daily schedule for selected interns</span>
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting || syllabusDays.length === 0}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-sm font-bold cursor-pointer shadow-sm disabled:opacity-50"
+          >
+            <Rocket className="w-4 h-4" />
+            <span>{submitting ? "Scheduling..." : "Assign Syllabus & Timing Plan"}</span>
+          </button>
+        </form>
       )}
 
       {/* MODE 1: PASTE TRACK */}

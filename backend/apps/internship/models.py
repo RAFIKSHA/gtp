@@ -984,6 +984,22 @@ class DailyScheduleDay(models.Model):
     day_number = models.PositiveIntegerField(db_index=True)
     scheduled_date = models.DateField(null=True, blank=True, db_index=True)
     title = models.CharField(max_length=220, blank=True, default="")
+    learning_duration_minutes = models.PositiveIntegerField(default=120)
+    start_time = models.CharField(max_length=16, blank=True, default="")
+    end_time = models.CharField(max_length=16, blank=True, default="")
+    timing_note = models.CharField(max_length=160, blank=True, default="")
+    syllabus_subject = models.ForeignKey(
+        InternModule,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="scheduled_days",
+    )
+    syllabus_chapters = models.ManyToManyField(
+        InternChapter,
+        blank=True,
+        related_name="scheduled_day_chapters",
+    )
     learning_modules = models.ManyToManyField(
         LearningModule,
         blank=True,

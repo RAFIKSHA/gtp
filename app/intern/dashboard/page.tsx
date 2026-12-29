@@ -8,7 +8,6 @@ import {
   Award,
   BookOpen,
   Calendar,
-  CalendarClock,
   CalendarDays,
   CheckCircle2,
   Clock,
@@ -17,9 +16,7 @@ import {
   Layers,
   Loader2,
   Lock,
-  Terminal,
   Trophy,
-  UploadCloud,
 } from "lucide-react";
 import { InternShell } from "@/components/intern/InternShell";
 import { internApiFetch } from "@/lib/intern/api";
@@ -167,44 +164,44 @@ function StudentDashboardContent() {
           >
             <CalendarDays className="w-4 h-4" />
             <span>
-              Today&apos;s Tasks
+              Daily Learning
               {lmsData?.performance ? ` (Day ${lmsData.performance.current_day})` : ""}
             </span>
           </Link>
           <Link
-            href="/intern/submissions"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-zinc-800 transition-colors"
-          >
-            <UploadCloud className="w-4 h-4" />
-            <span>Submit Work</span>
-          </Link>
-          <Link
-            href="/intern/practice"
+            href="/intern/learning"
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold transition-colors shadow-sm"
           >
-            <Terminal className="w-4 h-4" />
-            <span>Practice Portal</span>
+            <BookOpen className="w-4 h-4" />
+            <span>Open Learning Syllabus</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </section>
 
-      {/* Personalized Stack & LMS Progress Strip */}
+      {/* Today's Scheduled Syllabus & Timing Strip */}
       {lmsData && (
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Link
             href="/intern/today"
             className="bg-white rounded-xl border border-stone-200 p-4 hover:border-[#6D28D9] transition-colors"
           >
             <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
-              <span>Current Day</span>
-              <CalendarDays className="w-4 h-4 text-[#EA580C]" />
+              <span>Today&apos;s Schedule &amp; Timing</span>
+              <Clock className="w-4 h-4 text-[#EA580C]" />
             </div>
-            <p className="text-xl font-bold text-zinc-900 mt-1.5">
+            <p className="text-base font-bold text-zinc-900 mt-1.5 truncate">
               Day {lmsData.performance.current_day} / {lmsData.performance.duration_days}
+              {lmsData.today_schedule?.start_time && lmsData.today_schedule?.end_time
+                ? ` · ${lmsData.today_schedule.start_time}–${lmsData.today_schedule.end_time}`
+                : lmsData.today_schedule?.learning_duration_minutes
+                ? ` · ${lmsData.today_schedule.learning_duration_minutes} mins`
+                : ""}
             </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
-              {lmsData.stack_assignment?.stack_name || intern.track}
+            <p className="text-[11px] text-zinc-600 mt-0.5 truncate">
+              {lmsData.today_schedule?.syllabus_subject?.title ||
+                lmsData.today_schedule?.title ||
+                "Open Daily Learning"}
             </p>
           </Link>
 
@@ -213,13 +210,15 @@ function StudentDashboardContent() {
             className="bg-white rounded-xl border border-stone-200 p-4 hover:border-[#6D28D9] transition-colors"
           >
             <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
-              <span>My Learning</span>
+              <span>Syllabus Subjects</span>
               <BookOpen className="w-4 h-4 text-[#6D28D9]" />
             </div>
             <p className="text-xl font-bold text-zinc-900 mt-1.5">
-              {lmsData.performance.learning.completed}/{lmsData.performance.learning.assigned}
+              {modules.length} Subjects
             </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5">Modules completed</p>
+            <p className="text-[11px] text-zinc-500 mt-0.5">
+              {metrics.completed_steps}/{metrics.total_steps} steps completed
+            </p>
           </Link>
 
           <Link
@@ -236,20 +235,6 @@ function StudentDashboardContent() {
             <p className="text-[11px] text-zinc-500 mt-0.5">
               {lmsData.performance.coding.admin_verified} verified by admin
             </p>
-          </Link>
-
-          <Link
-            href="/intern/upcoming"
-            className="bg-white rounded-xl border border-stone-200 p-4 hover:border-[#6D28D9] transition-colors"
-          >
-            <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
-              <span>Upcoming Days</span>
-              <CalendarClock className="w-4 h-4 text-emerald-600" />
-            </div>
-            <p className="text-xl font-bold text-zinc-900 mt-1.5">
-              {lmsData.upcoming_preview.length} scheduled
-            </p>
-            <p className="text-[11px] text-zinc-500 mt-0.5">View upcoming tasks →</p>
           </Link>
         </section>
       )}
@@ -447,10 +432,10 @@ function StudentDashboardContent() {
                 </h2>
               </div>
               <Link
-                href="/intern/practice"
+                href="/intern/learning"
                 className="text-xs font-semibold text-[#6D28D9] hover:underline"
               >
-                Open Practice Portal →
+                Open Learning →
               </Link>
             </div>
 
@@ -487,10 +472,10 @@ function StudentDashboardContent() {
                     </div>
 
                     <Link
-                      href={`/intern/practice?module=${mod.id}`}
+                      href={`/intern/learning?module=${mod.id}`}
                       className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold shrink-0 transition-colors"
                     >
-                      <span>Continue</span>
+                      <span>Open</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>

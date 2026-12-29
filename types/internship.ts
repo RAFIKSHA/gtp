@@ -160,6 +160,14 @@ export interface InternChapterItem {
   unlock_steps?: boolean;
   total_steps: number;
   completed_steps: number;
+  scheduled_days?: Array<{
+    day_number: number;
+    scheduled_date: string | null;
+    start_time: string;
+    end_time: string;
+    learning_duration_minutes: number;
+    timing_note: string;
+  }>;
   assessment_data?: InternAssessmentData;
   assessment_attempt?: InternAssessmentAttempt | null;
   steps: InternStepItem[];
@@ -176,6 +184,14 @@ export interface InternModuleCurriculum {
   total_steps: number;
   completed_steps: number;
   progress_percentage: number;
+  scheduled_days?: Array<{
+    day_number: number;
+    scheduled_date: string | null;
+    start_time: string;
+    end_time: string;
+    learning_duration_minutes: number;
+    timing_note: string;
+  }>;
   chapters: InternChapterItem[];
 }
 
@@ -665,6 +681,27 @@ export interface DailyScheduleDayItem {
   day_number: number;
   scheduled_date: string | null;
   title: string;
+  learning_duration_minutes: number;
+  start_time: string;
+  end_time: string;
+  timing_note: string;
+  syllabus_subject: {
+    id: string;
+    title: string;
+    slug: string;
+    order_index: number;
+    estimated_hours: number;
+  } | null;
+  syllabus_chapters: Array<{
+    id: string;
+    module_id: string;
+    module_title: string;
+    title: string;
+    summary: string;
+    order_index: number;
+    total_steps: number;
+    completed_steps: number;
+  }>;
   learning_modules: LearningModuleItem[];
   linked_practice_chapter: {
     id: string;

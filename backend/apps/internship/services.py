@@ -10,6 +10,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.internship.models import (
+    DailyScheduleDay,
     InternChapterAssessmentAttempt,
     InternMediaAsset,
     InternModule,
@@ -144,6 +145,34 @@ def build_student_curriculum(intern: InternProfile) -> list[dict]:
         for att in InternChapterAssessmentAttempt.objects.filter(intern=intern)
     }
 
+    sched_by_subject: dict = {}
+    sched_by_chapter: dict = {}
+    sched_rows = (
+        DailyScheduleDay.objects.filter(intern=intern, is_active=True)
+        .prefetch_related("syllabus_chapters")
+        .order_by("day_number")
+    )
+    for d in sched_rows:
+        slot = {
+            "day_number": d.day_number,
+            "scheduled_date": d.scheduled_date.isoformat() if d.scheduled_date else None,
+            "start_time": d.start_time,
+            "end_time": d.end_time,
+            "learning_duration_minutes": d.learning_duration_minutes,
+            "timing_note": d.timing_note,
+        }
+        if d.syllabus_subject_id:
+            sched_by_subject.setdefault(str(d.syllabus_subject_id), []).append(slot)
+        if d.linked_practice_chapter_id:
+            sched_by_chapter.setdefault(str(d.linked_practice_chapter_id), []).append(slot)
+        for ch_obj in d.syllabus_chapters.all():
+            ch_id = str(ch_obj.id)
+            if slot not in sched_by_chapter.get(ch_id, []):
+                sched_by_chapter.setdefault(ch_id, []).append(slot)
+            mod_id = str(ch_obj.module_id)
+            if slot not in sched_by_subject.get(mod_id, []):
+                sched_by_subject.setdefault(mod_id, []).append(slot)
+
     latest_by_step: dict = {}
     approved_step_ids: set = set()
     history_by_step: dict = {}
@@ -244,6 +273,7 @@ def build_student_curriculum(intern: InternProfile) -> list[dict]:
                     "unlock_steps": bool(ch.unlock_steps),
                     "total_steps": len(steps_out),
                     "completed_steps": ch_approved,
+                    "scheduled_days": sched_by_chapter.get(str(ch.id), []),
                     "assessment_data": ch.assessment_data or {},
                     "assessment_attempt": assessments_by_chapter.get(str(ch.id)),
                     "steps": steps_out,
@@ -263,6 +293,7 @@ def build_student_curriculum(intern: InternProfile) -> list[dict]:
                 "total_steps": mod_total_steps,
                 "completed_steps": mod_approved_steps,
                 "progress_percentage": progress_pct,
+                "scheduled_days": sched_by_subject.get(str(mod.id), []),
                 "chapters": chapters_out,
             }
         )

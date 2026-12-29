@@ -92,6 +92,7 @@ urlpatterns = [
     path("admin/students/<uuid:intern_id>/assign-learning/", lms_views.admin_student_assign_learning, name="intern-admin-student-assign-learning"),
     path("admin/students/<uuid:intern_id>/schedule/copy/", lms_views.admin_student_schedule_copy, name="intern-admin-student-schedule-copy"),
     path("admin/students/<uuid:intern_id>/schedule/<int:day_number>/", lms_views.admin_student_schedule_day_upsert, name="intern-admin-student-schedule-day"),
+    path("admin/schedule/assign-syllabus/", lms_views.admin_assign_syllabus_daily_plan, name="intern-admin-assign-syllabus-plan"),
     path("admin/daily-submissions/", lms_views.admin_daily_submissions_list, name="intern-admin-daily-submissions"),
     path("admin/daily-submissions/<uuid:submission_id>/review/", lms_views.admin_review_daily_submission, name="intern-admin-daily-submission-review"),
     path("admin/linkedin-submissions/", lms_views.admin_linkedin_submissions_list, name="intern-admin-linkedin-submissions"),

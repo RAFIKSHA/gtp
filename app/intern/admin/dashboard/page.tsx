@@ -24,7 +24,6 @@ import { AdminDailyAndLinkedInReviewsTab } from "@/components/intern/admin/Admin
 import { AdminProjectsTab } from "@/components/intern/admin/AdminProjectsTab";
 import { AdminQuickAssignTab } from "@/components/intern/admin/AdminQuickAssignTab";
 import { AdminSideInternPreview } from "@/components/intern/admin/AdminSideInternPreview";
-import { AdminStacksAndLibraryTab } from "@/components/intern/admin/AdminStacksAndLibraryTab";
 import { AdminStudentsTab } from "@/components/intern/admin/AdminStudentsTab";
 import { AdminStudentWorkspaceTab } from "@/components/intern/admin/AdminStudentWorkspaceTab";
 import { AdminSubmissionsTab } from "@/components/intern/admin/AdminSubmissionsTab";
@@ -32,9 +31,9 @@ import { AdminTasksAndPointsTab } from "@/components/intern/admin/AdminTasksAndP
 import { internApiFetch } from "@/lib/intern/api";
 import type { AdminLmsOverviewResponse } from "@/types/internship";
 
-type MainTab = "review" | "assign" | "projects" | "students" | "libraries";
+type MainTab = "review" | "assign" | "syllabus" | "projects" | "students";
 type ReviewSubTab = "project_days" | "daily_work" | "linkedin" | "steps";
-type LibrarySubTab = "stacks" | "problems" | "planner" | "curriculum" | "reports" | "leaderboard";
+type StudentSetupSubTab = "list" | "planner" | "problems" | "reports" | "leaderboard";
 
 interface AdminOverviewResponse {
   metrics: {
@@ -53,7 +52,7 @@ interface AdminOverviewResponse {
 function AdminConsoleContent() {
   const [mainTab, setMainTab] = useState<MainTab>("review");
   const [reviewSub, setReviewSub] = useState<ReviewSubTab>("project_days");
-  const [librarySub, setLibrarySub] = useState<LibrarySubTab>("stacks");
+  const [studentSub, setStudentSub] = useState<StudentSetupSubTab>("list");
   const [workspaceStudentId, setWorkspaceStudentId] = useState<string | null>(null);
 
   const [sidePreviewOpen, setSidePreviewOpen] = useState(false);
@@ -84,8 +83,8 @@ function AdminConsoleContent() {
 
   const openStudentWorkspace = (studentId: string) => {
     setWorkspaceStudentId(studentId);
-    setMainTab("libraries");
-    setLibrarySub("planner");
+    setMainTab("students");
+    setStudentSub("planner");
   };
 
   const openSidePreviewFor = (internId?: string | null) => {
@@ -107,10 +106,10 @@ function AdminConsoleContent() {
     badge?: number;
   }> = [
     { id: "review", label: "Review Work", icon: ClipboardCheck, badge: totalPendingReviews },
-    { id: "assign", label: "Quick Assign", icon: Rocket },
+    { id: "assign", label: "Daily Learning & Assign", icon: Rocket },
+    { id: "syllabus", label: "Syllabus Subjects", icon: BookOpen },
     { id: "projects", label: "Projects & Locks", icon: FolderKanban },
-    { id: "students", label: "Students", icon: Users },
-    { id: "libraries", label: "Libraries & Setup", icon: Layers },
+    { id: "students", label: "Students & Setup", icon: Users },
   ];
 
   return (
@@ -283,7 +282,7 @@ function AdminConsoleContent() {
             </div>
           )}
 
-          {/* TAB 2: QUICK ASSIGN (N DAYS + CONTENT) */}
+          {/* TAB 2: DAILY LEARNING & ASSIGN (SYLLABUS + TIMING + PROJECT TRACKS) */}
           {mainTab === "assign" && (
             <AdminQuickAssignTab
               onChanged={loadOverview}
@@ -294,39 +293,32 @@ function AdminConsoleContent() {
             />
           )}
 
-          {/* TAB 3: PROJECTS & SESSION LOCKS */}
+          {/* TAB 3: SYLLABUS SUBJECTS (01-15 VISIBILITY, SEQUENCE, CHAPTERS & STEPS) */}
+          {mainTab === "syllabus" && <AdminCurriculumTab onChanged={loadOverview} />}
+
+          {/* TAB 4: PROJECTS & SESSION LOCKS */}
           {mainTab === "projects" && (
             <AdminProjectsTab initialSubView="projects" onChanged={loadOverview} />
           )}
 
-          {/* TAB 4: STUDENTS */}
+          {/* TAB 5: STUDENTS, DAY-WISE PLANNER, CODING PROBLEMS & POINTS */}
           {mainTab === "students" && (
-            <AdminStudentsTab
-              onChanged={loadOverview}
-              onOpenWorkspace={(sid) => openStudentWorkspace(sid)}
-              onPreviewIntern={(sid) => openSidePreviewFor(sid)}
-            />
-          )}
-
-          {/* TAB 5: LIBRARIES & SETUP (CONSOLIDATED CLEANLY) */}
-          {mainTab === "libraries" && (
             <div className="space-y-5">
               <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap gap-2">
                 {[
-                  { id: "stacks" as const, label: "Stacks & Learning", icon: Layers },
+                  { id: "list" as const, label: "Students", icon: Users },
+                  { id: "planner" as const, label: "Day-Wise Planner (360°)", icon: Calendar },
                   { id: "problems" as const, label: "Coding Problems", icon: Code2 },
-                  { id: "planner" as const, label: "Student 360° & Day Planner", icon: Calendar },
-                  { id: "curriculum" as const, label: "Practice Modules", icon: BookOpen },
-                  { id: "reports" as const, label: "Reports", icon: BarChart3 },
                   { id: "leaderboard" as const, label: "Points & Leaderboard", icon: Shield },
+                  { id: "reports" as const, label: "Reports", icon: BarChart3 },
                 ].map((sub) => {
                   const Icon = sub.icon;
-                  const active = librarySub === sub.id;
+                  const active = studentSub === sub.id;
                   return (
                     <button
                       key={sub.id}
                       type="button"
-                      onClick={() => setLibrarySub(sub.id)}
+                      onClick={() => setStudentSub(sub.id)}
                       className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
                         active ? "bg-[#12131A] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                       }`}
@@ -338,26 +330,29 @@ function AdminConsoleContent() {
                 })}
               </div>
 
-              {librarySub === "stacks" && (
-                <AdminStacksAndLibraryTab initialSection="stacks" onChanged={loadOverview} />
+              {studentSub === "list" && (
+                <AdminStudentsTab
+                  onChanged={loadOverview}
+                  onOpenWorkspace={(sid) => openStudentWorkspace(sid)}
+                  onPreviewIntern={(sid) => openSidePreviewFor(sid)}
+                />
               )}
-              {librarySub === "problems" && <AdminCodingProblemsTab onChanged={loadOverview} />}
-              {librarySub === "planner" && (
+              {studentSub === "planner" && (
                 <AdminStudentWorkspaceTab
                   initialStudentId={workspaceStudentId}
                   initialSubTab="planner"
                   onChanged={loadOverview}
                 />
               )}
-              {librarySub === "curriculum" && <AdminCurriculumTab onChanged={loadOverview} />}
-              {librarySub === "reports" && (
+              {studentSub === "problems" && <AdminCodingProblemsTab onChanged={loadOverview} />}
+              {studentSub === "leaderboard" && <AdminTasksAndPointsTab onChanged={loadOverview} />}
+              {studentSub === "reports" && (
                 <AdminDailyAndLinkedInReviewsTab
                   mode="reports"
                   onOpenStudentWorkspace={(sid) => openStudentWorkspace(sid)}
                   onChanged={loadOverview}
                 />
               )}
-              {librarySub === "leaderboard" && <AdminTasksAndPointsTab onChanged={loadOverview} />}
             </div>
           )}
         </div>

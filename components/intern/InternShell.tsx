@@ -7,9 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   BookOpen,
-  CalendarClock,
   CalendarDays,
-  CheckSquare,
   Code2,
   FolderKanban,
   LayoutDashboard,
@@ -18,9 +16,7 @@ import {
   Maximize2,
   Minimize2,
   Shield,
-  Terminal,
   Trophy,
-  UploadCloud,
 } from "lucide-react";
 import { useFullscreen } from "@/components/ui/FullscreenButton";
 import {
@@ -111,13 +107,10 @@ export function InternShell({
 
   const studentLinks = [
     { label: "Dashboard", href: "/intern/dashboard", icon: LayoutDashboard },
-    { label: "Today", href: "/intern/today", icon: CalendarDays },
+    { label: "Daily Learning", href: "/intern/today", icon: CalendarDays },
     { label: "Learning", href: "/intern/learning", icon: BookOpen },
     { label: "Problems", href: "/intern/problems", icon: Code2 },
     { label: "Projects", href: "/intern/tasks", icon: FolderKanban },
-    { label: "Upcoming", href: "/intern/upcoming", icon: CalendarClock },
-    { label: "Submit", href: "/intern/submissions", icon: UploadCloud },
-    { label: "Practice", href: "/intern/practice", icon: Terminal },
     { label: "Leaderboard", href: "/intern/leaderboard", icon: Trophy },
   ];
 
@@ -157,10 +150,15 @@ export function InternShell({
           </Link>
 
           {/* Center Navigation Links */}
-          <nav className="hidden xl:flex items-center gap-0.5 overflow-x-auto">
+          <nav className="hidden xl:flex items-center gap-1 overflow-x-auto">
             {navLinks.map((item) => {
               const Icon = item.icon;
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const active =
+                pathname === item.href ||
+                pathname.startsWith(`${item.href}/`) ||
+                (item.href === "/intern/learning" && pathname.startsWith("/intern/practice")) ||
+                (item.href === "/intern/today" &&
+                  (pathname.startsWith("/intern/upcoming") || pathname.startsWith("/intern/submissions")));
               return (
                 <Link
                   key={item.href}

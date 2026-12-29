@@ -1050,3 +1050,88 @@ class LmsEcosystemEndToEndTests(TestCase):
             f"/api/v1/intern/admin/students/{s1['id']}/workspace/", **admin_headers
         ).json()
         self.assertEqual(len(ws_after_proj["project_assignments"]), 0)
+
+    def test_syllabus_connected_to_daily_learning_with_daywise_timing(self):
+        from django.utils import timezone
+
+        admin_auth = self._login("intern_admin", "CodexPetra@2026")
+        admin_headers = {"HTTP_AUTHORIZATION": f"Bearer {admin_auth['access_token']}"}
+
+        st_res = self.client.post(
+            "/api/v1/intern/admin/students/",
+            {
+                "username": "syl_timing_intern",
+                "email": "syltiming@codexpetra.com",
+                "full_name": "Meera Nair",
+                "password": "Password123!",
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(st_res.status_code, 201, st_res.content)
+        sid = st_res.json()["id"]
+
+        prac_idx = self.client.get(
+            "/api/v1/intern/admin/practice-modules-index/", **admin_headers
+        ).json()["practice_modules"]
+        # Legacy Django demo module was unpublished by migration 0010
+        self.assertFalse(any(m["slug"] == "modern-backend-api-engineering" for m in prac_idx))
+        subj01 = next(m for m in prac_idx if m["slug"].startswith("subject-01"))
+        subj03 = next(m for m in prac_idx if m["slug"].startswith("subject-03"))
+
+        today_iso = timezone.localdate().isoformat()
+        assign_res = self.client.post(
+            "/api/v1/intern/admin/schedule/assign-syllabus/",
+            {
+                "intern_ids": [sid],
+                "start_date": today_iso,
+                "default_start_time": "10:00",
+                "default_end_time": "12:00",
+                "default_duration_minutes": 120,
+                "default_timing_note": "Morning Batch",
+                "unlock_chapters": True,
+                "replace_existing": True,
+                "days": [
+                    {
+                        "day_number": 1,
+                        "syllabus_subject_id": subj01["id"],
+                        "syllabus_chapter_ids": [subj01["chapters"][0]["id"]],
+                    },
+                    {
+                        "day_number": 2,
+                        "syllabus_subject_id": subj03["id"],
+                        "syllabus_chapter_ids": [subj03["chapters"][0]["id"]],
+                        "start_time": "14:00",
+                        "end_time": "16:30",
+                        "learning_duration_minutes": 150,
+                    },
+                ],
+            },
+            format="json",
+            **admin_headers,
+        )
+        self.assertEqual(assign_res.status_code, 200, assign_res.content)
+
+        st_auth = self._login("syl_timing_intern", "Password123!")
+        st_headers = {"HTTP_AUTHORIZATION": f"Bearer {st_auth['access_token']}"}
+
+        today = self.client.get("/api/v1/intern/student/today/", **st_headers)
+        self.assertEqual(today.status_code, 200)
+        sched = today.json()["schedule"]
+        self.assertEqual(sched["start_time"], "10:00")
+        self.assertEqual(sched["end_time"], "12:00")
+        self.assertEqual(sched["learning_duration_minutes"], 120)
+        self.assertEqual(sched["syllabus_subject"]["id"], subj01["id"])
+        self.assertEqual(sched["syllabus_chapters"][0]["id"], subj01["chapters"][0]["id"])
+
+        upcoming = self.client.get("/api/v1/intern/student/upcoming/", **st_headers)
+        self.assertEqual(upcoming.status_code, 200)
+        day2 = upcoming.json()["upcoming_days"][0]
+        self.assertEqual(day2["start_time"], "14:00")
+        self.assertEqual(day2["learning_duration_minutes"], 150)
+
+        curr = self.client.get("/api/v1/intern/student/curriculum/", **st_headers).json()["modules"]
+        self.assertFalse(any(m["slug"] == "modern-backend-api-engineering" for m in curr))
+        curr_s1 = next(m for m in curr if m["id"] == subj01["id"])
+        self.assertEqual(curr_s1["scheduled_days"][0]["day_number"], 1)
+        self.assertEqual(curr_s1["scheduled_days"][0]["start_time"], "10:00")

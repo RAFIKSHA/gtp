@@ -27,6 +27,7 @@ from apps.internship.models import (
     InternModule,
     InternProfile,
     InternProject,
+    InternStepSubmission,
     LearningModule,
     LearningModuleProgress,
     LinkedInActivitySubmission,
@@ -121,6 +122,31 @@ def _serialize_schedule_day(
 ) -> dict:
     learn_mods = list(day_obj.learning_modules.select_related("stack", "category", "linked_practice_module", "linked_practice_chapter"))
     probs = list(day_obj.coding_problems.select_related("stack"))
+    syl_chapters = list(day_obj.syllabus_chapters.select_related("module").prefetch_related("steps").order_by("order_index", "title"))
+    approved_step_ids = set()
+    if syl_chapters:
+        ch_step_ids = [st.id for ch in syl_chapters for st in ch.steps.all()]
+        if ch_step_ids:
+            approved_step_ids = set(
+                InternStepSubmission.objects.filter(
+                    intern=intern, step_id__in=ch_step_ids, status="approved"
+                ).values_list("step_id", flat=True)
+            )
+    syl_chapters_out = []
+    for ch in syl_chapters:
+        pub_steps = [st for st in ch.steps.all() if st.is_published]
+        syl_chapters_out.append(
+            {
+                "id": str(ch.id),
+                "module_id": str(ch.module_id),
+                "module_title": ch.module.title,
+                "title": ch.title,
+                "summary": ch.summary,
+                "order_index": ch.order_index,
+                "total_steps": len(pub_steps),
+                "completed_steps": sum(1 for st in pub_steps if st.id in approved_step_ids),
+            }
+        )
 
     progress_by_mod = {
         p.learning_module_id: p
@@ -186,6 +212,22 @@ def _serialize_schedule_day(
         "day_number": day_obj.day_number,
         "scheduled_date": day_obj.scheduled_date.isoformat() if day_obj.scheduled_date else None,
         "title": day_obj.title or f"Day {day_obj.day_number:02d}",
+        "learning_duration_minutes": day_obj.learning_duration_minutes,
+        "start_time": day_obj.start_time,
+        "end_time": day_obj.end_time,
+        "timing_note": day_obj.timing_note,
+        "syllabus_subject": (
+            {
+                "id": str(day_obj.syllabus_subject.id),
+                "title": day_obj.syllabus_subject.title,
+                "slug": day_obj.syllabus_subject.slug,
+                "order_index": day_obj.syllabus_subject.order_index,
+                "estimated_hours": day_obj.syllabus_subject.estimated_hours,
+            }
+            if day_obj.syllabus_subject_id
+            else None
+        ),
+        "syllabus_chapters": syl_chapters_out,
         "learning_modules": learning_out,
         "linked_practice_chapter": (
             {
@@ -638,15 +680,31 @@ def admin_learning_module_detail(request, module_id):
 @authentication_classes([InternshipJWTAuthentication])
 @permission_classes([IsInternAdmin])
 def admin_practice_modules_index(request):
-    mods = InternModule.objects.prefetch_related("chapters").order_by("order_index", "title")
+    include_hidden = str(request.GET.get("include_hidden", "")).lower() in ("1", "true")
+    qs = InternModule.objects.prefetch_related("chapters__steps").order_by("order_index", "title")
+    if not include_hidden:
+        qs = qs.filter(is_published=True)
     out = [
         {
             "id": str(m.id),
             "title": m.title,
+            "slug": m.slug,
             "track": m.track,
-            "chapters": [{"id": str(c.id), "title": c.title} for c in m.chapters.order_by("order_index", "title")],
+            "order_index": m.order_index,
+            "estimated_hours": m.estimated_hours,
+            "is_published": m.is_published,
+            "chapters": [
+                {
+                    "id": str(c.id),
+                    "title": c.title,
+                    "order_index": c.order_index,
+                    "step_count": sum(1 for st in c.steps.all() if st.is_published),
+                }
+                for c in m.chapters.order_by("order_index", "title")
+                if (include_hidden or c.is_published)
+            ],
         }
-        for m in mods
+        for m in qs
     ]
     return Response({"practice_modules": out}, status=status.HTTP_200_OK)
 
@@ -1001,8 +1059,13 @@ def admin_student_workspace(request, intern_id):
     ).filter(intern=intern)
 
     schedule_days = DailyScheduleDay.objects.filter(intern=intern).prefetch_related(
-        "learning_modules", "coding_problems"
-    ).select_related("project_assignment__project", "project_task", "linked_practice_chapter__module")
+        "learning_modules", "coding_problems", "syllabus_chapters__steps"
+    ).select_related(
+        "project_assignment__project",
+        "project_task",
+        "linked_practice_chapter__module",
+        "syllabus_subject",
+    )
 
     daily_submissions = DailyWorkSubmission.objects.select_related("reviewed_by").filter(intern=intern)
     linkedin_submissions = LinkedInActivitySubmission.objects.select_related("reviewed_by").filter(intern=intern)
@@ -1161,6 +1224,8 @@ def admin_student_schedule_day_upsert(request, intern_id, day_number):
     proj_asn_id = request.data.get("project_assignment_id") or None
     proj_task_id = request.data.get("project_task_id") or None
     prac_chap_id = request.data.get("linked_practice_chapter_id") or None
+    syl_subj_id = request.data.get("syllabus_subject_id") or None
+    syl_chap_ids = request.data.get("syllabus_chapter_ids")
 
     proj_asn = ProjectAssignment.objects.filter(id=proj_asn_id, intern=intern).first() if proj_asn_id else None
     proj_task = (
@@ -1169,6 +1234,18 @@ def admin_student_schedule_day_upsert(request, intern_id, day_number):
         else None
     )
     prac_chap = InternChapter.objects.filter(id=prac_chap_id).first() if prac_chap_id else None
+    syl_subj = InternModule.objects.filter(id=syl_subj_id).first() if syl_subj_id else None
+    syl_chaps = list(InternChapter.objects.filter(id__in=syl_chap_ids)) if isinstance(syl_chap_ids, list) else None
+
+    if syl_chaps and not syl_subj:
+        syl_subj = syl_chaps[0].module
+    if syl_chaps and not prac_chap:
+        prac_chap = syl_chaps[0]
+
+    try:
+        duration_mins = max(15, int(request.data.get("learning_duration_minutes") or 120))
+    except (TypeError, ValueError):
+        duration_mins = 120
 
     with transaction.atomic():
         day_obj, _ = DailyScheduleDay.objects.update_or_create(
@@ -1176,7 +1253,12 @@ def admin_student_schedule_day_upsert(request, intern_id, day_number):
             day_number=day_number,
             defaults={
                 "scheduled_date": scheduled_date,
-                "title": (request.data.get("title") or f"Day {day_number:02d}").strip(),
+                "title": (request.data.get("title") or (syl_subj.title if syl_subj else f"Day {day_number:02d}")).strip(),
+                "learning_duration_minutes": duration_mins,
+                "start_time": (request.data.get("start_time") or "").strip()[:16],
+                "end_time": (request.data.get("end_time") or "").strip()[:16],
+                "timing_note": (request.data.get("timing_note") or "").strip()[:160],
+                "syllabus_subject": syl_subj,
                 "linked_practice_chapter": prac_chap,
                 "project_assignment": proj_asn,
                 "project_task": proj_task,
@@ -1194,6 +1276,10 @@ def admin_student_schedule_day_upsert(request, intern_id, day_number):
                 "updated_by": request.intern_profile,
             },
         )
+        if syl_chaps is not None:
+            day_obj.syllabus_chapters.set(syl_chaps)
+            if request.data.get("unlock_chapters"):
+                InternChapter.objects.filter(id__in=[c.id for c in syl_chaps]).update(unlock_steps=True)
         if not day_obj.created_by_id:
             day_obj.created_by = request.intern_profile
             day_obj.save(update_fields=["created_by"])
@@ -1240,7 +1326,9 @@ def admin_student_schedule_copy(request, intern_id):
         return Response({"detail": "Select at least one target student."}, status=status.HTTP_400_BAD_REQUEST)
 
     src_days = list(
-        DailyScheduleDay.objects.filter(intern=src_intern).prefetch_related("learning_modules", "coding_problems")
+        DailyScheduleDay.objects.filter(intern=src_intern).prefetch_related(
+            "learning_modules", "coding_problems", "syllabus_chapters"
+        )
     )
     src_stack = StudentStackAssignment.objects.filter(intern=src_intern).first()
 
@@ -1266,6 +1354,11 @@ def admin_student_schedule_copy(request, intern_id):
                     defaults={
                         "scheduled_date": cal_date,
                         "title": sday.title,
+                        "learning_duration_minutes": sday.learning_duration_minutes,
+                        "start_time": sday.start_time,
+                        "end_time": sday.end_time,
+                        "timing_note": sday.timing_note,
+                        "syllabus_subject": sday.syllabus_subject,
                         "linked_practice_chapter": sday.linked_practice_chapter,
                         "custom_task_title": sday.custom_task_title,
                         "custom_task_instructions": sday.custom_task_instructions,
@@ -1280,8 +1373,10 @@ def admin_student_schedule_copy(request, intern_id):
                 )
                 lms = list(sday.learning_modules.all())
                 cps = list(sday.coding_problems.all())
+                scs = list(sday.syllabus_chapters.all())
                 d_copy.learning_modules.set(lms)
                 d_copy.coding_problems.set(cps)
+                d_copy.syllabus_chapters.set(scs)
                 for lm in lms:
                     StudentLearningAssignment.objects.get_or_create(
                         intern=tgt,
@@ -1297,6 +1392,131 @@ def admin_student_schedule_copy(request, intern_id):
 
     return Response(
         {"detail": f"Copied {len(src_days)} scheduled day(s) to {len(targets)} student(s)."},
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+def admin_assign_syllabus_daily_plan(request):
+    """
+    Assigns Day-wise Syllabus Subjects, Chapters, and Learning Timing across one or more interns in one call.
+    """
+    intern_ids = request.data.get("intern_ids") or []
+    days_payload = request.data.get("days") or []
+    interns = list(InternProfile.objects.filter(id__in=intern_ids, role="student"))
+    if not interns:
+        return Response({"detail": "Select at least one student."}, status=status.HTTP_400_BAD_REQUEST)
+    if not isinstance(days_payload, list) or len(days_payload) == 0:
+        return Response({"detail": "Provide at least one day in the schedule."}, status=status.HTTP_400_BAD_REQUEST)
+
+    raw_start = (request.data.get("start_date") or "").strip()
+    try:
+        start_d = date.fromisoformat(raw_start) if raw_start else timezone.localdate()
+    except ValueError:
+        start_d = timezone.localdate()
+
+    default_start_time = (request.data.get("default_start_time") or "").strip()[:16]
+    default_end_time = (request.data.get("default_end_time") or "").strip()[:16]
+    try:
+        default_dur = max(15, int(request.data.get("default_duration_minutes") or 120))
+    except (TypeError, ValueError):
+        default_dur = 120
+    default_note = (request.data.get("default_timing_note") or "").strip()[:160]
+    replace_existing = bool(request.data.get("replace_existing", False))
+    unlock_chapters = bool(request.data.get("unlock_chapters", True))
+
+    all_subj_ids = {row.get("syllabus_subject_id") for row in days_payload if row.get("syllabus_subject_id")}
+    all_chap_ids = {
+        cid
+        for row in days_payload
+        for cid in (row.get("syllabus_chapter_ids") or [])
+        if cid
+    }
+    subj_map = {str(s.id): s for s in InternModule.objects.filter(id__in=all_subj_ids)}
+    chap_map = {str(c.id): c for c in InternChapter.objects.filter(id__in=all_chap_ids)}
+
+    max_day = max(int(row.get("day_number") or idx + 1) for idx, row in enumerate(days_payload))
+
+    with transaction.atomic():
+        if unlock_chapters and chap_map:
+            InternChapter.objects.filter(id__in=[c.id for c in chap_map.values()]).update(unlock_steps=True)
+
+        for intern in interns:
+            stack_asn = StudentStackAssignment.objects.filter(intern=intern).first()
+            if stack_asn:
+                stack_asn.start_date = start_d
+                stack_asn.duration_days = max(stack_asn.duration_days, max_day)
+                stack_asn.save(update_fields=["start_date", "duration_days", "updated_at"])
+            else:
+                StudentStackAssignment.objects.create(
+                    intern=intern,
+                    start_date=start_d,
+                    duration_days=max(1, max_day),
+                    assigned_by=request.intern_profile,
+                )
+
+            if replace_existing:
+                DailyScheduleDay.objects.filter(intern=intern).delete()
+
+            for idx, row in enumerate(days_payload):
+                try:
+                    day_num = max(1, int(row.get("day_number") or idx + 1))
+                except (TypeError, ValueError):
+                    day_num = idx + 1
+
+                row_date_raw = (row.get("scheduled_date") or "").strip()
+                try:
+                    row_date = date.fromisoformat(row_date_raw) if row_date_raw else start_d + timedelta(days=day_num - 1)
+                except ValueError:
+                    row_date = start_d + timedelta(days=day_num - 1)
+
+                subj = subj_map.get(str(row.get("syllabus_subject_id") or ""))
+                chaps = [chap_map[str(cid)] for cid in (row.get("syllabus_chapter_ids") or []) if str(cid) in chap_map]
+                if chaps and not subj:
+                    subj = chaps[0].module
+
+                try:
+                    dur_mins = max(15, int(row.get("learning_duration_minutes") or default_dur))
+                except (TypeError, ValueError):
+                    dur_mins = default_dur
+
+                title = (
+                    (row.get("title") or "").strip()
+                    or (chaps[0].title if len(chaps) == 1 else (subj.title if subj else f"Day {day_num:02d}"))
+                )
+
+                day_obj, _ = DailyScheduleDay.objects.update_or_create(
+                    intern=intern,
+                    day_number=day_num,
+                    defaults={
+                        "scheduled_date": row_date,
+                        "title": title[:220],
+                        "learning_duration_minutes": dur_mins,
+                        "start_time": (row.get("start_time") if row.get("start_time") is not None else default_start_time).strip()[:16],
+                        "end_time": (row.get("end_time") if row.get("end_time") is not None else default_end_time).strip()[:16],
+                        "timing_note": (row.get("timing_note") if row.get("timing_note") is not None else default_note).strip()[:160],
+                        "syllabus_subject": subj,
+                        "linked_practice_chapter": chaps[0] if chaps else None,
+                        "custom_task_title": (row.get("custom_task_title") or "").strip()[:220],
+                        "custom_task_instructions": (row.get("custom_task_instructions") or "").strip(),
+                        "linkedin_required": bool(row.get("linkedin_required", False)),
+                        "screenshot_required": bool(row.get("screenshot_required", True)),
+                        "requires_approval": bool(row.get("requires_approval", True)),
+                        "is_active": True,
+                        "updated_by": request.intern_profile,
+                    },
+                )
+                if not day_obj.created_by_id:
+                    day_obj.created_by = request.intern_profile
+                    day_obj.save(update_fields=["created_by"])
+                day_obj.syllabus_chapters.set(chaps)
+
+    return Response(
+        {
+            "detail": f"Scheduled {len(days_payload)} day(s) of syllabus learning & timing for {len(interns)} student(s)."
+        },
         status=status.HTTP_200_OK,
     )
 
@@ -1521,8 +1741,13 @@ def student_today_tasks(request):
 
     schedule_day = (
         DailyScheduleDay.objects.filter(intern=intern, day_number=target_day, is_active=True)
-        .prefetch_related("learning_modules", "coding_problems")
-        .select_related("project_assignment__project", "project_task", "linked_practice_chapter__module")
+        .prefetch_related("learning_modules", "coding_problems", "syllabus_chapters__steps")
+        .select_related(
+            "project_assignment__project",
+            "project_task",
+            "linked_practice_chapter__module",
+            "syllabus_subject",
+        )
         .first()
     )
 
@@ -1569,8 +1794,13 @@ def student_upcoming_tasks(request):
     current_day, _, _ = _compute_current_internship_day(intern)
     upcoming_days = (
         DailyScheduleDay.objects.filter(intern=intern, day_number__gt=current_day, is_active=True)
-        .prefetch_related("learning_modules", "coding_problems")
-        .select_related("project_assignment__project", "project_task", "linked_practice_chapter__module")
+        .prefetch_related("learning_modules", "coding_problems", "syllabus_chapters__steps")
+        .select_related(
+            "project_assignment__project",
+            "project_task",
+            "linked_practice_chapter__module",
+            "syllabus_subject",
+        )
         .order_by("day_number")
     )
     return Response(

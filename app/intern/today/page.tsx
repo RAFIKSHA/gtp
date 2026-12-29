@@ -5,9 +5,11 @@ import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
+  CalendarClock,
   CalendarDays,
   CheckCircle2,
   CheckSquare,
+  Clock,
   Code2,
   ExternalLink,
   FolderKanban,
@@ -16,7 +18,6 @@ import {
   Share2,
   ShieldCheck,
   Square,
-  Terminal,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -44,6 +45,8 @@ interface TodayResponse {
 
 function TodayTasksContent() {
   const [data, setData] = useState<TodayResponse | null>(null);
+  const [upcomingDays, setUpcomingDays] = useState<DailyScheduleDayItem[]>([]);
+  const [viewMode, setViewMode] = useState<"today" | "upcoming">("today");
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -70,8 +73,14 @@ function TodayTasksContent() {
     setLoading(true);
     try {
       const q = dayNum ? `?day=${dayNum}` : "";
-      const res = await internApiFetch<TodayResponse>(`/student/today${q}`);
+      const [res, upRes] = await Promise.all([
+        internApiFetch<TodayResponse>(`/student/today${q}`),
+        internApiFetch<{ current_day: number; upcoming_days: DailyScheduleDayItem[] }>("/student/upcoming").catch(
+          () => ({ current_day: 1, upcoming_days: [] })
+        ),
+      ]);
       setData(res);
+      setUpcomingDays(upRes.upcoming_days || []);
       setSelectedDay(res.viewing_day);
       setErrorMsg(null);
     } catch (err) {
@@ -228,26 +237,45 @@ function TodayTasksContent() {
       {/* Header Banner */}
       <section className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EA580C]">
             <CalendarDays className="w-4 h-4" />
             <span>
-              Day {String(data.viewing_day).padStart(2, "0")} — Today&apos;s Tasks
+              Day {String(data.viewing_day).padStart(2, "0")} — Daily Learning
             </span>
             {sched?.scheduled_date && <span className="text-slate-500">· {sched.scheduled_date}</span>}
           </div>
           <h1 className="font-intern-serif text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
             {sched?.title || `Internship Day ${String(data.viewing_day).padStart(2, "0")}`}
           </h1>
-          <p className="text-xs text-slate-600 mt-1">
-            Complete learning modules, practice coding problems, work on your project milestone, share on LinkedIn, and upload your end-of-day screenshot.
-          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            {(sched?.start_time || sched?.end_time || sched?.learning_duration_minutes) && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-violet-50 border border-violet-200 text-xs font-bold text-[#6D28D9]">
+                <Clock className="w-3.5 h-3.5" />
+                {sched.start_time && sched.end_time
+                  ? `${sched.start_time} – ${sched.end_time}`
+                  : "Flexible Slot"}
+                {" · "}
+                {sched.learning_duration_minutes || 120} mins
+                {sched.timing_note ? ` (${sched.timing_note})` : ""}
+              </span>
+            )}
+            {sched?.syllabus_subject && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+                <BookOpen className="w-3.5 h-3.5" />
+                {sched.syllabus_subject.title}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {data.available_days.length > 0 && (
             <select
               value={data.viewing_day}
-              onChange={(e) => loadToday(Number(e.target.value))}
+              onChange={(e) => {
+                setViewMode("today");
+                loadToday(Number(e.target.value));
+              }}
               className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
             >
               {data.available_days.map((d) => (
@@ -257,15 +285,67 @@ function TodayTasksContent() {
               ))}
             </select>
           )}
-          <Link
-            href="/intern/upcoming"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
-          >
-            <span>Upcoming Days</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("today")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                viewMode === "today" ? "bg-[#6D28D9] text-white" : "text-slate-700"
+              }`}
+            >
+              Today&apos;s Learning
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("upcoming")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                viewMode === "upcoming" ? "bg-[#6D28D9] text-white" : "text-slate-700"
+              }`}
+            >
+              <CalendarClock className="w-3.5 h-3.5" />
+              <span>Upcoming ({upcomingDays.length})</span>
+            </button>
+          </div>
         </div>
       </section>
+
+      {viewMode === "upcoming" ? (
+        <section className="space-y-3">
+          {upcomingDays.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+              No upcoming days scheduled after Day {String(data.current_day).padStart(2, "0")} yet.
+            </div>
+          ) : (
+            upcomingDays.map((ud) => (
+              <div key={ud.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-lg bg-[#12131A] text-white font-intern-mono text-xs font-bold">
+                      DAY {String(ud.day_number).padStart(2, "0")}
+                    </span>
+                    {ud.scheduled_date && <span className="text-xs font-semibold text-slate-500">{ud.scheduled_date}</span>}
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-violet-50 border border-violet-200 text-xs font-semibold text-[#6D28D9]">
+                      <Clock className="w-3 h-3" />
+                      {ud.start_time && ud.end_time ? `${ud.start_time} – ${ud.end_time}` : "Scheduled"} · {ud.learning_duration_minutes || 120} mins
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900">{ud.title}</h3>
+                  {ud.syllabus_subject && (
+                    <p className="text-xs text-slate-600">
+                      <strong>Subject:</strong> {ud.syllabus_subject.title}
+                      {ud.syllabus_chapters.length > 0 && ` — ${ud.syllabus_chapters.map((c) => c.title).join(", ")}`}
+                    </p>
+                  )}
+                </div>
+                <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold shrink-0">
+                  Unlocks on Day {String(ud.day_number).padStart(2, "0")}
+                </span>
+              </div>
+            ))
+          )}
+        </section>
+      ) : (
+        <>
 
       {errorMsg && (
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex justify-between">
@@ -284,28 +364,92 @@ function TodayTasksContent() {
         </div>
       )}
 
-      {/* TASK 01: LEARNING */}
+      {/* TASK 01: LEARNING (CONNECTED TO SYLLABUS SUBJECTS) */}
       <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-1 rounded-lg bg-[#12131A] text-white font-intern-mono text-[11px] font-bold">
               TASK 01
             </span>
-            <h2 className="font-intern-serif text-lg font-bold text-slate-900">Learning</h2>
+            <h2 className="font-intern-serif text-lg font-bold text-slate-900">
+              Syllabus Learning
+            </h2>
           </div>
           <Link href="/intern/learning" className="text-xs font-semibold text-[#6D28D9] hover:underline">
-            All My Learning →
+            Open Full Syllabus →
           </Link>
         </div>
 
-        {!sched || (sched.learning_modules.length === 0 && !sched.linked_practice_chapter) ? (
-          <p className="text-xs text-slate-500">No learning module specifically scheduled for Day {data.viewing_day}.</p>
+        {!sched ||
+        (sched.syllabus_chapters.length === 0 &&
+          !sched.syllabus_subject &&
+          sched.learning_modules.length === 0 &&
+          !sched.linked_practice_chapter) ? (
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-slate-600">
+              No specific syllabus module scheduled for Day {data.viewing_day}. Continue studying your subjects in the Learning tab.
+            </p>
+            <Link
+              href="/intern/learning"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#6D28D9] text-white text-xs font-semibold shrink-0"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Go to Learning Syllabus</span>
+            </Link>
+          </div>
         ) : (
           <div className="space-y-3">
+            {sched.syllabus_chapters.map((ch) => (
+              <div
+                key={ch.id}
+                className="p-4 rounded-xl bg-violet-50/50 border border-violet-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-[#6D28D9]" />
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+                      {ch.module_title}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900">{ch.title}</h3>
+                  {ch.summary && <p className="text-xs text-slate-600">{ch.summary}</p>}
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Progress: {ch.completed_steps}/{ch.total_steps} steps approved
+                  </p>
+                </div>
+                <Link
+                  href={`/intern/learning?module=${ch.module_id}&chapter=${ch.id}`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold shrink-0"
+                >
+                  <span>Start Lesson</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            ))}
+
+            {sched.syllabus_chapters.length === 0 && sched.syllabus_subject && (
+              <div className="p-4 rounded-xl bg-violet-50/50 border border-violet-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#EA580C]">
+                    <BookOpen className="w-4 h-4 text-[#6D28D9]" />
+                    <span>Scheduled Subject</span>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900">{sched.syllabus_subject.title}</h3>
+                </div>
+                <Link
+                  href={`/intern/learning?module=${sched.syllabus_subject.id}`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold shrink-0"
+                >
+                  <span>Open Subject</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            )}
+
             {sched.learning_modules.map((lm) => {
               const practiceHref = lm.linked_practice_module
-                ? `/intern/practice?module=${lm.linked_practice_module}`
-                : "/intern/practice";
+                ? `/intern/learning?module=${lm.linked_practice_module}`
+                : "/intern/learning";
               const isDone = Boolean(lm.progress?.learning_completed);
               return (
                 <div key={lm.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -340,25 +484,24 @@ function TodayTasksContent() {
                       href={practiceHref}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-semibold"
                     >
-                      <Terminal className="w-3.5 h-3.5" />
-                      <span>Open Practice Module</span>
+                      <span>Open in Learning</span>
                     </Link>
                   </div>
                 </div>
               );
             })}
 
-            {sched.linked_practice_chapter && (
+            {sched.linked_practice_chapter && sched.syllabus_chapters.length === 0 && (
               <div className="p-4 rounded-xl bg-violet-50/50 border border-violet-200 flex items-center justify-between gap-3">
                 <div className="text-xs">
-                  <span className="font-bold text-slate-900">Scheduled Practice Module: </span>
+                  <span className="font-bold text-slate-900">Scheduled Chapter: </span>
                   {sched.linked_practice_chapter.module_title} — {sched.linked_practice_chapter.title}
                 </div>
                 <Link
-                  href={`/intern/practice?module=${sched.linked_practice_chapter.module_id}`}
+                  href={`/intern/learning?module=${sched.linked_practice_chapter.module_id}&chapter=${sched.linked_practice_chapter.id}`}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#6D28D9] text-white text-xs font-semibold shrink-0"
                 >
-                  <span>Open Practice Module</span>
+                  <span>Open in Learning</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -666,6 +809,8 @@ function TodayTasksContent() {
           </form>
         )}
       </section>
+      </>
+      )}
 
       {/* PROBLEM VIEWER MODAL */}
       {openProblem && (

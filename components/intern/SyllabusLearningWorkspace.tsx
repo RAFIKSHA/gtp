@@ -106,6 +106,7 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
   const [viewedExampleSteps, setViewedExampleSteps] = useState<Record<string, boolean>>({});
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [copiedCmdIdx, setCopiedCmdIdx] = useState<number | null>(null);
   const [zoomedShot, setZoomedShot] = useState<InternScreenshotItem | null>(null);
 
   // Shared Python Practice Lab sync
@@ -116,6 +117,7 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
   // Submission state
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [githubUrl, setGithubUrl] = useState("");
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitMsg, setSubmitMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -336,11 +338,15 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
       const fd = new FormData();
       fd.append("screenshot", screenshotFile);
       fd.append("description", description.trim());
+      if (githubUrl.trim()) {
+        fd.append("github_url", githubUrl.trim());
+      }
       await internApiFetch(`/student/steps/${currentEntry.step.id}/submit`, {
         method: "POST",
         body: fd,
       });
       setScreenshotFile(null);
+      setGithubUrl("");
       setDescription("");
       setSubmitMsg({
         type: "ok",
@@ -718,6 +724,30 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
                   {/* TAB 1: LEARN */}
                   {activeTab === "learn" && (
                     <div className="space-y-5">
+                      {(lessonData.project_milestone ||
+                        (lessonData.topics_covered && lessonData.topics_covered.length > 0)) && (
+                        <div className="bg-violet-50/70 rounded-2xl border border-violet-200 p-4 sm:p-5 space-y-2.5">
+                          {lessonData.project_milestone && (
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#6D28D9]">
+                              <Sparkles className="w-4 h-4 shrink-0" />
+                              <span>Continuous Project: {lessonData.project_milestone}</span>
+                            </div>
+                          )}
+                          {lessonData.topics_covered && lessonData.topics_covered.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {lessonData.topics_covered.map((t, tIdx) => (
+                                <span
+                                  key={tIdx}
+                                  className="px-2.5 py-1 rounded-lg bg-white border border-violet-200 text-[11px] font-semibold text-zinc-700"
+                                >
+                                  {t}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <div className="bg-white rounded-2xl border border-stone-200 p-6 sm:p-7 space-y-5">
                         <h2 className="font-intern-serif text-xl font-bold text-zinc-900">
                           The idea
@@ -796,6 +826,49 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
                             </ul>
                           </div>
                         )}
+
+                        {lessonData.interview_questions && lessonData.interview_questions.length > 0 && (
+                          <div className="pt-2 space-y-3">
+                            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#EA580C]">
+                              <Sparkles className="w-4 h-4" />
+                              <span>Important Interview Questions &amp; Answers</span>
+                            </div>
+                            <div className="space-y-2.5">
+                              {lessonData.interview_questions.map((qa, qIdx) => (
+                                <div
+                                  key={qIdx}
+                                  className="p-4 rounded-xl border border-stone-200 bg-[#FAF9F7] space-y-1.5 text-xs"
+                                >
+                                  <p className="font-bold text-zinc-900">
+                                    Q{qIdx + 1}: {qa.question}
+                                  </p>
+                                  <p className="text-zinc-700 leading-relaxed">
+                                    <strong className="text-[#6D28D9]">Answer:</strong> {qa.answer}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {lessonData.learning_resources && lessonData.learning_resources.length > 0 && (
+                          <div className="p-4 rounded-xl border border-stone-200 bg-slate-50 space-y-2">
+                            <div className="text-xs font-bold text-zinc-800">Learning Resources</div>
+                            <div className="flex flex-wrap gap-2">
+                              {lessonData.learning_resources.map((res, rIdx) => (
+                                <a
+                                  key={rIdx}
+                                  href={res.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-stone-300 hover:border-[#6D28D9] text-xs font-semibold text-[#6D28D9]"
+                                >
+                                  <span>{res.title}</span>
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between">
@@ -846,6 +919,69 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
                         </div>
                       )}
 
+                      {/* Terminal Commands (Separate Section) */}
+                      {lessonData.terminal_commands && lessonData.terminal_commands.length > 0 && (
+                        <div className="space-y-3">
+                          {lessonData.terminal_commands.map((cmdItem, cIdx) => (
+                            <div
+                              key={cIdx}
+                              className="rounded-2xl overflow-hidden border border-stone-200 bg-white shadow-sm"
+                            >
+                              <div className="px-4 py-2.5 bg-[#12131A] text-zinc-100 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                  <Terminal className="w-4 h-4 text-emerald-400 shrink-0" />
+                                  <span className="text-xs font-semibold text-white">{cmdItem.title}</span>
+                                  {cmdItem.folder && (
+                                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-[11px] font-intern-mono text-amber-300">
+                                      Folder: {cmdItem.folder}
+                                    </span>
+                                  )}
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/50 text-[10px] font-semibold uppercase">
+                                    TERMINAL
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await navigator.clipboard.writeText(cmdItem.command);
+                                    setCopiedCmdIdx(cIdx);
+                                    setTimeout(() => setCopiedCmdIdx(null), 1800);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-white cursor-pointer"
+                                >
+                                  {copiedCmdIdx === cIdx ? (
+                                    <>
+                                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                      <span>Copied</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3.5 h-3.5" />
+                                      <span>Copy Command</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                              <pre className="p-4 bg-[#181A24] text-xs font-intern-mono overflow-x-auto leading-relaxed text-emerald-300">
+                                <code>{cmdItem.command}</code>
+                              </pre>
+                              {(cmdItem.explanation || cmdItem.expected_output) && (
+                                <div className="p-4 bg-white border-t border-stone-200 space-y-2 text-xs">
+                                  {cmdItem.expected_output && (
+                                    <pre className="p-2.5 rounded-lg bg-[#12131A] text-emerald-300 font-intern-mono text-xs whitespace-pre-wrap">
+                                      {cmdItem.expected_output}
+                                    </pre>
+                                  )}
+                                  {cmdItem.explanation && (
+                                    <p className="text-zinc-600 leading-relaxed">{cmdItem.explanation}</p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       {/* Code Snippets */}
                       {step.code_snippets && step.code_snippets.length > 0 && (
                         <div className="space-y-4">
@@ -859,14 +995,15 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
                                 className="rounded-2xl overflow-hidden border border-stone-200 bg-white shadow-sm"
                               >
                                 <div className="px-4 py-2.5 bg-[#12131A] text-zinc-100 flex flex-wrap items-center justify-between gap-3">
-                                  <div className="flex items-center gap-2 min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                                     <FileCode2 className="w-4 h-4 text-violet-400 shrink-0" />
                                     <span className="text-xs font-semibold text-white truncate">
                                       {snippet.title}
                                     </span>
-                                    {snippet.filename && (
+                                    {(snippet.folder_path || snippet.filename) && (
                                       <span className="px-2 py-0.5 rounded bg-zinc-800 text-[11px] font-intern-mono text-zinc-300">
-                                        {snippet.filename}
+                                        {snippet.folder_path ? `${snippet.folder_path}` : ""}
+                                        {snippet.filename || ""}
                                       </span>
                                     )}
                                     <span className="px-1.5 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-700/50 text-[10px] font-semibold uppercase">
@@ -1078,16 +1215,21 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
                         </div>
                       )}
 
-                      {/* Shared Interactive Python Practice Lab */}
-                      <div ref={practiceLabRef}>
-                        <PythonPracticeLab
-                          title="CodexPetra Python & NumPy Practice Lab"
-                          initialCode={defaultLabCode}
-                          expectedOutput={step.expected_output}
-                          externalCodeSync={labSync}
-                          height={230}
-                        />
-                      </div>
+                      {/* Shared Interactive Python Practice Lab (when runnable Python exists) */}
+                      {(!step.code_snippets?.length ||
+                        step.code_snippets.some(
+                          (s) => s.runnable !== false && s.language.toLowerCase() === "python"
+                        )) && (
+                        <div ref={practiceLabRef}>
+                          <PythonPracticeLab
+                            title="CodexPetra Python & NumPy Practice Lab"
+                            initialCode={defaultLabCode}
+                            expectedOutput={step.expected_output}
+                            externalCodeSync={labSync}
+                            height={230}
+                          />
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-between">
                         <button
@@ -1195,6 +1337,23 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
                                   />
                                 </div>
                               )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="step-github-url"
+                                className="block text-xs font-semibold text-zinc-700"
+                              >
+                                GitHub Repository Link (Optional)
+                              </label>
+                              <input
+                                id="step-github-url"
+                                type="url"
+                                value={githubUrl}
+                                onChange={(e) => setGithubUrl(e.target.value)}
+                                placeholder="https://github.com/your-username/student-management-system"
+                                className="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-violet-600/20 focus:border-[#6D28D9]"
+                              />
                             </div>
 
                             <div className="space-y-1.5">

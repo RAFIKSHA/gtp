@@ -1135,3 +1135,58 @@ class LmsEcosystemEndToEndTests(TestCase):
         curr_s1 = next(m for m in curr if m["id"] == subj01["id"])
         self.assertEqual(curr_s1["scheduled_days"][0]["day_number"], 1)
         self.assertEqual(curr_s1["scheduled_days"][0]["start_time"], "10:00")
+
+    def test_flask_python_backend_subject_structure_and_submission(self):
+        admin_auth = self._login("intern_admin", "CodexPetra@2026")
+        admin_headers = {"HTTP_AUTHORIZATION": f"Bearer {admin_auth['access_token']}"}
+
+        # Create student and verify exactly ONE new Flask subject with 7 sequential sections
+        self.client.post(
+            "/api/v1/intern/admin/students/",
+            {
+                "username": "flask_intern_1",
+                "email": "flask1@codexpetra.com",
+                "full_name": "Arjun Nair",
+                "password": "Password123!",
+            },
+            format="json",
+            **admin_headers,
+        )
+        st_auth = self._login("flask_intern_1", "Password123!")
+        st_headers = {"HTTP_AUTHORIZATION": f"Bearer {st_auth['access_token']}"}
+
+        admin_mods = self.client.get("/api/v1/intern/admin/modules/", **admin_headers).json()["modules"]
+        flask_matches = [m for m in admin_mods if m["title"] == "Flask – Python Backend Development"]
+        self.assertEqual(len(flask_matches), 1)
+        flask_mod = flask_matches[0]
+        self.assertEqual(flask_mod["track"], "Python Backend Development")
+        self.assertEqual(flask_mod["estimated_hours"], 14)
+        self.assertEqual(len(flask_mod["chapters"]), 7)
+        self.assertTrue(all(ch["title"].startswith("Section ") for ch in flask_mod["chapters"]))
+
+        # Accessible in student Learning curriculum with code, terminal commands, interview Q&As & 12-MCQ quiz
+        curr = self.client.get("/api/v1/intern/student/curriculum/", **st_headers).json()["modules"]
+        st_flask = next(m for m in curr if m["slug"] == "flask-python-backend-development")
+        self.assertEqual(len(st_flask["chapters"]), 7)
+        sec1_step = st_flask["chapters"][0]["steps"][0]
+        self.assertTrue(sec1_step["is_unlocked"])
+        self.assertGreaterEqual(len(sec1_step["code_snippets"]), 1)
+        self.assertGreaterEqual(len(sec1_step["lesson_data"]["terminal_commands"]), 1)
+        self.assertGreaterEqual(len(sec1_step["lesson_data"]["interview_questions"]), 1)
+        self.assertIn("Student Management System", sec1_step["lesson_data"]["project_milestone"])
+
+        sec7 = st_flask["chapters"][6]
+        self.assertEqual(len(sec7["assessment_data"]["mcqs"]), 12)
+
+        # Student submits screenshot + GitHub URL on Section 1
+        sub_res = self.client.post(
+            f"/api/v1/intern/student/steps/{sec1_step['id']}/submit/",
+            {
+                "screenshot": SimpleUploadedFile("flask_s1.png", PNG_1X1, content_type="image/png"),
+                "github_url": "https://github.com/student/student-management-system",
+                "description": "Running Flask app.py on localhost:5000.",
+            },
+            **st_headers,
+        )
+        self.assertEqual(sub_res.status_code, 201, sub_res.content)
+        self.assertIn("https://github.com/student/student-management-system", sub_res.json()["description"])

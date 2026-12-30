@@ -17,7 +17,13 @@ import {
   X,
 } from "lucide-react";
 import { internApiFetch } from "@/lib/intern/api";
-import type { InternLessonData, InternScreenshotItem } from "@/types/internship";
+import type {
+  InternCodeSnippet,
+  InternInterviewQA,
+  InternLearningResource,
+  InternLessonData,
+  InternScreenshotItem,
+} from "@/types/internship";
 
 interface StepAdmin {
   id: string;
@@ -29,7 +35,7 @@ interface StepAdmin {
   learning_objective: string;
   practical_instructions: string;
   step_by_step_guide: string[];
-  code_snippets: Array<{ title: string; language: string; filename?: string; code: string }>;
+  code_snippets: InternCodeSnippet[];
   ide_instructions: string;
   expected_output: string;
   common_errors: Array<{ error: string; cause: string; fix: string }>;
@@ -88,6 +94,13 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
   const [stepEditExpected, setStepEditExpected] = useState("");
   const [stepEditPoints, setStepEditPoints] = useState("10");
   const [stepShots, setStepShots] = useState<InternScreenshotItem[]>([]);
+  const [stepSnippets, setStepSnippets] = useState<InternCodeSnippet[]>([]);
+  const [stepInterviewQAs, setStepInterviewQAs] = useState<InternInterviewQA[]>([]);
+  const [stepResources, setStepResources] = useState<InternLearningResource[]>([]);
+  const [newQaQuestion, setNewQaQuestion] = useState("");
+  const [newQaAnswer, setNewQaAnswer] = useState("");
+  const [newResTitle, setNewResTitle] = useState("");
+  const [newResUrl, setNewResUrl] = useState("");
   const [shotTitle, setShotTitle] = useState("");
   const [shotCaption, setShotCaption] = useState("");
   const [shotAnnotation, setShotAnnotation] = useState("");
@@ -1023,6 +1036,9 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
                                       setStepEditExpected(st.expected_output || "");
                                       setStepEditPoints(String(st.points_reward));
                                       setStepShots((st.lesson_data?.screenshots || []) as InternScreenshotItem[]);
+                                      setStepSnippets((st.code_snippets || []) as InternCodeSnippet[]);
+                                      setStepInterviewQAs((st.lesson_data?.interview_questions || []) as InternInterviewQA[]);
+                                      setStepResources((st.lesson_data?.learning_resources || []) as InternLearningResource[]);
                                     }}
                                     title="Edit Step & Upload Screenshots"
                                     className="p-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
@@ -1168,9 +1184,12 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
                     ide_instructions: stepEditIde.trim(),
                     expected_output: stepEditExpected.trim(),
                     points_reward: Number(stepEditPoints) || 10,
+                    code_snippets: stepSnippets,
                     lesson_data: {
                       ...(editingStep.lesson_data || {}),
                       screenshots: stepShots,
+                      interview_questions: stepInterviewQAs,
+                      learning_resources: stepResources,
                     },
                   }),
                 });
@@ -1262,6 +1281,182 @@ export function AdminCurriculumTab({ onChanged }: { onChanged: () => void }) {
                   onChange={(e) => setStepEditExpected(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300"
                 />
+              </div>
+            </div>
+
+            {/* Admin Code Examples, Interview Q&As & Learning Resources */}
+            <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">
+                  Code Examples ({stepSnippets.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStepSnippets((prev) => [
+                      ...prev,
+                      {
+                        title: `Example ${prev.length + 1}`,
+                        language: "python",
+                        filename: "app.py",
+                        folder_path: "student-management-system/",
+                        code: "# Add code example here\n",
+                        runnable: false,
+                      },
+                    ])
+                  }
+                  className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold cursor-pointer"
+                >
+                  + Add Code Example
+                </button>
+              </div>
+              {stepSnippets.map((snip, idx) => (
+                <div key={idx} className="p-3 rounded-lg bg-white border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={snip.title}
+                      onChange={(e) =>
+                        setStepSnippets((p) =>
+                          p.map((item, i) => (i === idx ? { ...item, title: e.target.value } : item))
+                        )
+                      }
+                      placeholder="Snippet title"
+                      className="flex-1 px-2 py-1 rounded border border-slate-300"
+                    />
+                    <input
+                      type="text"
+                      value={snip.filename || ""}
+                      onChange={(e) =>
+                        setStepSnippets((p) =>
+                          p.map((item, i) => (i === idx ? { ...item, filename: e.target.value } : item))
+                        )
+                      }
+                      placeholder="Filename (app.py)"
+                      className="w-32 px-2 py-1 rounded border border-slate-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setStepSnippets((p) => p.filter((_, i) => i !== idx))}
+                      className="text-red-600 hover:underline cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={snip.code}
+                    onChange={(e) =>
+                      setStepSnippets((p) =>
+                        p.map((item, i) => (i === idx ? { ...item, code: e.target.value } : item))
+                      )
+                    }
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 font-intern-mono text-[11px]"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+              <div className="font-bold text-slate-800">
+                Interview Questions ({stepInterviewQAs.length})
+              </div>
+              {stepInterviewQAs.map((qa, qIdx) => (
+                <div key={qIdx} className="p-2.5 rounded bg-white border border-slate-200 flex items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-slate-900">{qa.question}</p>
+                    <p className="text-slate-600">{qa.answer}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStepInterviewQAs((p) => p.filter((_, i) => i !== qIdx))}
+                    className="text-red-600 hover:underline shrink-0 cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  value={newQaQuestion}
+                  onChange={(e) => setNewQaQuestion(e.target.value)}
+                  placeholder="Interview question..."
+                  className="sm:col-span-5 px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                />
+                <input
+                  type="text"
+                  value={newQaAnswer}
+                  onChange={(e) => setNewQaAnswer(e.target.value)}
+                  placeholder="Simple answer..."
+                  className="sm:col-span-5 px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newQaQuestion.trim() || !newQaAnswer.trim()) return;
+                    setStepInterviewQAs((p) => [
+                      ...p,
+                      { question: newQaQuestion.trim(), answer: newQaAnswer.trim() },
+                    ]);
+                    setNewQaQuestion("");
+                    setNewQaAnswer("");
+                  }}
+                  className="sm:col-span-2 px-2.5 py-1.5 rounded bg-[#6D28D9] text-white font-semibold cursor-pointer"
+                >
+                  + Add Q&amp;A
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">
+              <div className="font-bold text-slate-800">
+                Learning Resources ({stepResources.length})
+              </div>
+              {stepResources.map((r, rIdx) => (
+                <div key={rIdx} className="p-2 rounded bg-white border border-slate-200 flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    <strong>{r.title}</strong> — {r.url}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStepResources((p) => p.filter((_, i) => i !== rIdx))}
+                    className="text-red-600 hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  value={newResTitle}
+                  onChange={(e) => setNewResTitle(e.target.value)}
+                  placeholder="Resource title (e.g. Flask Official Docs)"
+                  className="sm:col-span-5 px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                />
+                <input
+                  type="url"
+                  value={newResUrl}
+                  onChange={(e) => setNewResUrl(e.target.value)}
+                  placeholder="https://flask.palletsprojects.com/..."
+                  className="sm:col-span-5 px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newResTitle.trim() || !newResUrl.trim()) return;
+                    setStepResources((p) => [
+                      ...p,
+                      { title: newResTitle.trim(), url: newResUrl.trim() },
+                    ]);
+                    setNewResTitle("");
+                    setNewResUrl("");
+                  }}
+                  className="sm:col-span-2 px-2.5 py-1.5 rounded bg-slate-800 text-white font-semibold cursor-pointer"
+                >
+                  + Add Link
+                </button>
               </div>
             </div>
 

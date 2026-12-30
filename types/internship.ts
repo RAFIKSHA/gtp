@@ -19,10 +19,30 @@ export interface InternCodeSnippet {
   title: string;
   language: string;
   filename?: string;
+  folder_path?: string;
   code: string;
   expected_output?: string;
   explanation?: string;
   runnable?: boolean;
+}
+
+export interface InternTerminalCommand {
+  title: string;
+  command: string;
+  folder?: string;
+  explanation?: string;
+  expected_output?: string;
+}
+
+export interface InternInterviewQA {
+  question: string;
+  answer: string;
+}
+
+export interface InternLearningResource {
+  title: string;
+  url: string;
+  description?: string;
 }
 
 export interface InternScreenshotItem {
@@ -43,6 +63,8 @@ export interface InternPracticeActivity {
 }
 
 export interface InternLessonData {
+  project_milestone?: string;
+  topics_covered?: string[];
   simple_explanation?: string[];
   real_world_example?: {
     title: string;
@@ -50,6 +72,9 @@ export interface InternLessonData {
     code?: string;
     output?: string;
   };
+  terminal_commands?: InternTerminalCommand[];
+  interview_questions?: InternInterviewQA[];
+  learning_resources?: InternLearningResource[];
   visual_diagram?: {
     type: string;
     title: string;

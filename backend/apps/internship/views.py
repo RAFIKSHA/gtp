@@ -373,10 +373,18 @@ def student_submit_step(request, step_id):
 
     screenshot = request.FILES.get("screenshot")
     description = (request.data.get("description") or "").strip()
+    github_url = (request.data.get("github_url") or "").strip()
     if not screenshot:
         return Response({"error": "Screenshot evidence is required."}, status=status.HTTP_400_BAD_REQUEST)
     if not description:
         return Response({"error": "Submission description is required."}, status=status.HTTP_400_BAD_REQUEST)
+    if github_url:
+        if not (github_url.startswith("http://") or github_url.startswith("https://")):
+            return Response(
+                {"error": "GitHub URL must start with http:// or https://."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        description = f"GitHub Repository: {github_url}\n\n{description}"
 
     try:
         asset, served_url = store_intern_screenshot(screenshot, intern)

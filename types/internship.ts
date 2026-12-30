@@ -49,14 +49,33 @@ export interface InternVisualScreenScene {
   kind: "desktop_folder" | "vscode" | "browser" | "excel";
   folder_name?: string;
   ribbon_active_tab?: string;
+  ribbon_buttons?: Array<{ label: string; hot?: boolean; pin?: number }>;
   active_cell?: string;
   formula_bar?: string;
   sheet_tabs?: string[];
   excel_columns?: string[];
   excel_rows?: Array<{
     row_num: number;
-    cells: Array<{ text: string; hot?: boolean; header?: boolean; badge?: "ok" | "warn" | "info" }>;
+    cells: Array<{
+      text: string;
+      hot?: boolean;
+      pin?: number;
+      header?: boolean;
+      badge?: "ok" | "warn" | "info";
+    }>;
   }>;
+  excel_dialog?: {
+    title: string;
+    items: Array<{ label: string; value?: string; checked?: boolean; hot?: boolean; pin?: number }>;
+    action_label?: string;
+  };
+  pivot_pane?: {
+    filters?: string[];
+    columns?: string[];
+    rows?: string[];
+    values?: string[];
+  };
+  pq_steps?: string[];
   excel_chart?: {
     title: string;
     bars: Array<{ label: string; value: string; pct: number }>;

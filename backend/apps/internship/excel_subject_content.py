@@ -1096,3 +1096,10 @@ EXCEL_SECTIONS = [
         },
     },
 ]
+
+from apps.internship.excel_walkthroughs import EXCEL_DAY_WALKTHROUGHS  # noqa: E402
+
+for _sec in EXCEL_SECTIONS:
+    _slug = _sec["slug"]
+    if _slug in EXCEL_DAY_WALKTHROUGHS:
+        _sec["step"]["lesson_data"]["screen_walkthrough"] = EXCEL_DAY_WALKTHROUGHS[_slug]

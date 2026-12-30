@@ -99,7 +99,7 @@ function ScreenIllustration({ scene }: { scene: InternVisualScreenScene }) {
           </div>
 
           {/* Ribbon Tabs */}
-          <div className="bg-[#f3f3f3] border-b border-zinc-300 px-2.5 py-1 flex items-center gap-1.5 text-[11px]">
+          <div className="bg-[#f3f3f3] border-b border-zinc-200 px-2.5 py-1 flex items-center gap-1.5 text-[11px]">
             {excelTabs.map((t) => {
               const hot = scene.ribbon_active_tab === t;
               return (
@@ -117,6 +117,29 @@ function ScreenIllustration({ scene }: { scene: InternVisualScreenScene }) {
             })}
           </div>
 
+          {/* Mini Ribbon Action Toolbar (Shows Exact Tool Button to Click) */}
+          {scene.ribbon_buttons && scene.ribbon_buttons.length > 0 && (
+            <div className="bg-[#f8f9fa] border-b border-zinc-300 px-3 py-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+              {scene.ribbon_buttons.map((rb, rIdx) => (
+                <span
+                  key={rIdx}
+                  className={`px-2.5 py-1 rounded-md border inline-flex items-center gap-1.5 ${
+                    rb.hot
+                      ? "bg-[#ffb020]/30 border-[#ffb020] outline-2 outline-[#ffb020] font-bold text-zinc-950"
+                      : "bg-white border-zinc-300 text-zinc-700"
+                  }`}
+                >
+                  <span>{rb.label}</span>
+                  {rb.pin && (
+                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#ffb020] text-black text-[10px] font-bold">
+                      {rb.pin}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* Formula Bar */}
           <div className="bg-white border-b border-zinc-300 px-2.5 py-1.5 flex items-center gap-2 text-[11.5px]">
             <span className="px-2 py-0.5 rounded border border-zinc-300 bg-zinc-50 font-mono font-bold text-zinc-800 min-w-[54px] text-center">
@@ -128,49 +151,143 @@ function ScreenIllustration({ scene }: { scene: InternVisualScreenScene }) {
             </span>
           </div>
 
-          {/* Spreadsheet Grid */}
-          <div className="bg-white overflow-hidden">
-            <table className="w-full border-collapse table-fixed text-[11.5px]">
-              <thead>
-                <tr className="bg-[#f8f9fa] text-zinc-600 font-semibold">
-                  <th className="w-9 border border-zinc-300 py-1 text-center bg-[#f1f3f5]" />
-                  {cols.map((c) => (
-                    <th key={c} className="border border-zinc-300 py-1 px-2 text-center">
-                      {c}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {(scene.excel_rows || []).map((row) => (
-                  <tr key={row.row_num}>
-                    <td className="border border-zinc-300 bg-[#f1f3f5] text-zinc-600 text-center font-semibold py-1">
-                      {row.row_num}
-                    </td>
-                    {row.cells.map((cell, cIdx) => (
-                      <td
-                        key={cIdx}
-                        className={`border border-zinc-300 px-2 py-1 truncate font-mono ${
-                          cell.hot
-                            ? "bg-[#ffb020]/25 outline-2 outline-[#16a34a] font-bold text-zinc-950"
-                            : cell.header
-                            ? "bg-[#e9f5ee] font-bold text-[#14532d] font-sans"
-                            : cell.badge === "ok"
-                            ? "bg-emerald-50 text-emerald-800 font-semibold"
-                            : cell.badge === "warn"
-                            ? "bg-amber-50 text-amber-800 font-semibold"
-                            : cell.badge === "info"
-                            ? "bg-violet-50 text-[#5B21B6] font-semibold"
-                            : "text-zinc-800"
-                        }`}
-                      >
-                        {cell.text}
-                      </td>
+          {/* Main Grid + Optional Pivot/PowerQuery Side Pane */}
+          <div className="relative bg-white flex">
+            <div className="flex-1 min-w-0 overflow-hidden">
+              <table className="w-full border-collapse table-fixed text-[11.5px]">
+                <thead>
+                  <tr className="bg-[#f8f9fa] text-zinc-600 font-semibold">
+                    <th className="w-9 border border-zinc-300 py-1 text-center bg-[#f1f3f5]" />
+                    {cols.map((c) => (
+                      <th key={c} className="border border-zinc-300 py-1 px-2 text-center truncate">
+                        {c}
+                      </th>
                     ))}
                   </tr>
+                </thead>
+                <tbody>
+                  {(scene.excel_rows || []).map((row) => (
+                    <tr key={row.row_num}>
+                      <td className="border border-zinc-300 bg-[#f1f3f5] text-zinc-600 text-center font-semibold py-1">
+                        {row.row_num}
+                      </td>
+                      {row.cells.map((cell, cIdx) => (
+                        <td
+                          key={cIdx}
+                          className={`border border-zinc-300 px-2 py-1 font-mono ${
+                            cell.hot
+                              ? "bg-[#ffb020]/25 outline-2 outline-[#16a34a] font-bold text-zinc-950"
+                              : cell.header
+                              ? "bg-[#e9f5ee] font-bold text-[#14532d] font-sans"
+                              : cell.badge === "ok"
+                              ? "bg-emerald-50 text-emerald-800 font-semibold"
+                              : cell.badge === "warn"
+                              ? "bg-amber-50 text-amber-800 font-semibold"
+                              : cell.badge === "info"
+                              ? "bg-violet-50 text-[#5B21B6] font-semibold"
+                              : "text-zinc-800"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1 min-w-0">
+                            <span className="truncate">{cell.text}</span>
+                            {cell.pin && (
+                              <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#ffb020] text-black text-[10px] font-bold shrink-0 font-sans">
+                                {cell.pin}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {scene.pivot_pane && (
+              <div className="w-[215px] border-l border-zinc-300 bg-[#f8f9fa] p-2.5 text-[11px] space-y-2 shrink-0">
+                <div className="font-bold text-[#14532d] border-b border-zinc-200 pb-1">
+                  PivotTable Fields
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="p-1.5 rounded bg-white border border-zinc-200">
+                    <div className="text-[10px] font-bold text-zinc-500">Rows</div>
+                    <div className="font-semibold text-zinc-800 truncate">
+                      {(scene.pivot_pane.rows || ["—"]).join(", ")}
+                    </div>
+                  </div>
+                  <div className="p-1.5 rounded bg-white border border-zinc-200">
+                    <div className="text-[10px] font-bold text-zinc-500">Columns</div>
+                    <div className="font-semibold text-zinc-800 truncate">
+                      {(scene.pivot_pane.columns || ["—"]).join(", ")}
+                    </div>
+                  </div>
+                  <div className="p-1.5 rounded bg-white border border-zinc-200">
+                    <div className="text-[10px] font-bold text-zinc-500">Filters</div>
+                    <div className="font-semibold text-zinc-800 truncate">
+                      {(scene.pivot_pane.filters || ["—"]).join(", ")}
+                    </div>
+                  </div>
+                  <div className="p-1.5 rounded bg-emerald-50 border border-emerald-200">
+                    <div className="text-[10px] font-bold text-emerald-700">Values (∑)</div>
+                    <div className="font-semibold text-emerald-900 truncate">
+                      {(scene.pivot_pane.values || ["—"]).join(", ")}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {scene.pq_steps && scene.pq_steps.length > 0 && (
+              <div className="w-[215px] border-l border-zinc-300 bg-[#f8f9fa] p-2.5 text-[11px] space-y-1.5 shrink-0">
+                <div className="font-bold text-[#14532d] border-b border-zinc-200 pb-1">
+                  Query Settings · Applied Steps
+                </div>
+                {scene.pq_steps.map((ps, pIdx) => (
+                  <div
+                    key={pIdx}
+                    className={`px-2 py-1 rounded border text-[10.5px] font-medium truncate ${
+                      pIdx === scene.pq_steps!.length - 1
+                        ? "bg-[#ffb020]/25 border-[#ffb020] font-bold text-zinc-950"
+                        : "bg-white border-zinc-200 text-zinc-700"
+                    }`}
+                  >
+                    {pIdx + 1}. {ps}
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
+
+            {scene.excel_dialog && (
+              <div className="absolute right-4 top-3 w-[285px] bg-white border-2 border-[#217346] rounded-lg p-3 shadow-2xl space-y-2 z-10 text-[11px]">
+                <div className="font-bold text-[#14532d] border-b border-zinc-200 pb-1">
+                  {scene.excel_dialog.title}
+                </div>
+                <div className="space-y-1">
+                  {scene.excel_dialog.items.map((it, iIdx) => (
+                    <div
+                      key={iIdx}
+                      className={`px-2 py-1 rounded flex items-center justify-between gap-2 ${
+                        it.hot ? "bg-[#ffb020]/30 outline-2 outline-[#ffb020] font-bold" : "bg-zinc-50"
+                      }`}
+                    >
+                      <span>
+                        {typeof it.checked === "boolean" ? (it.checked ? "☑ " : "☐ ") : ""}
+                        {it.label}
+                      </span>
+                      {it.value && <span className="font-mono text-zinc-700">{it.value}</span>}
+                    </div>
+                  ))}
+                </div>
+                {scene.excel_dialog.action_label && (
+                  <div className="pt-1 text-right">
+                    <span className="inline-block px-3 py-1 rounded bg-[#217346] text-white font-semibold">
+                      {scene.excel_dialog.action_label}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Optional Embedded Chart / Dashboard Strip */}

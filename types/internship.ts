@@ -46,8 +46,21 @@ export interface InternLearningResource {
 }
 
 export interface InternVisualScreenScene {
-  kind: "desktop_folder" | "vscode" | "browser";
+  kind: "desktop_folder" | "vscode" | "browser" | "excel";
   folder_name?: string;
+  ribbon_active_tab?: string;
+  active_cell?: string;
+  formula_bar?: string;
+  sheet_tabs?: string[];
+  excel_columns?: string[];
+  excel_rows?: Array<{
+    row_num: number;
+    cells: Array<{ text: string; hot?: boolean; header?: boolean; badge?: "ok" | "warn" | "info" }>;
+  }>;
+  excel_chart?: {
+    title: string;
+    bars: Array<{ label: string; value: string; pct: number }>;
+  };
   menu_highlight?: string;
   dropdown_items?: Array<{ label: string; shortcut?: string; hot?: boolean }>;
   dropdown_pos?: "file" | "terminal";

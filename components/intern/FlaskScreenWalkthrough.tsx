@@ -86,6 +86,134 @@ function ScreenIllustration({ scene }: { scene: InternVisualScreenScene }) {
     );
   }
 
+  if (scene.kind === "excel") {
+    const excelTabs = ["File", "Home", "Insert", "Page Layout", "Formulas", "Data", "Review", "View"];
+    const cols = scene.excel_columns || ["A", "B", "C", "D", "E"];
+    return (
+      <div className="overflow-x-auto pb-1">
+        <div className="w-[780px] rounded-xl overflow-hidden border border-zinc-400 bg-white text-zinc-900 font-sans shadow-sm text-xs">
+          {/* Excel Green Title Bar */}
+          <div className="bg-[#217346] text-white px-3.5 py-1.5 flex items-center justify-between text-[11px] font-semibold">
+            <span>📊 Microsoft Excel — {scene.tab_title || "Analytics_Workbook.xlsx"}</span>
+            <span className="opacity-80">AutoSave On &nbsp; — &nbsp; ▢ &nbsp; ✕</span>
+          </div>
+
+          {/* Ribbon Tabs */}
+          <div className="bg-[#f3f3f3] border-b border-zinc-300 px-2.5 py-1 flex items-center gap-1.5 text-[11px]">
+            {excelTabs.map((t) => {
+              const hot = scene.ribbon_active_tab === t;
+              return (
+                <span
+                  key={t}
+                  className={`px-2.5 py-0.5 rounded ${
+                    hot
+                      ? "bg-[#ffb020]/35 outline-2 outline-[#ffb020] font-bold text-[#14532d]"
+                      : "text-zinc-700"
+                  }`}
+                >
+                  {t}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* Formula Bar */}
+          <div className="bg-white border-b border-zinc-300 px-2.5 py-1.5 flex items-center gap-2 text-[11.5px]">
+            <span className="px-2 py-0.5 rounded border border-zinc-300 bg-zinc-50 font-mono font-bold text-zinc-800 min-w-[54px] text-center">
+              {scene.active_cell || "A1"}
+            </span>
+            <span className="font-serif italic font-bold text-[#217346] px-1">fx</span>
+            <span className="flex-1 px-2.5 py-0.5 rounded border border-zinc-300 bg-[#ffb020]/15 font-mono text-zinc-900 truncate">
+              {scene.formula_bar || ""}
+            </span>
+          </div>
+
+          {/* Spreadsheet Grid */}
+          <div className="bg-white overflow-hidden">
+            <table className="w-full border-collapse table-fixed text-[11.5px]">
+              <thead>
+                <tr className="bg-[#f8f9fa] text-zinc-600 font-semibold">
+                  <th className="w-9 border border-zinc-300 py-1 text-center bg-[#f1f3f5]" />
+                  {cols.map((c) => (
+                    <th key={c} className="border border-zinc-300 py-1 px-2 text-center">
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(scene.excel_rows || []).map((row) => (
+                  <tr key={row.row_num}>
+                    <td className="border border-zinc-300 bg-[#f1f3f5] text-zinc-600 text-center font-semibold py-1">
+                      {row.row_num}
+                    </td>
+                    {row.cells.map((cell, cIdx) => (
+                      <td
+                        key={cIdx}
+                        className={`border border-zinc-300 px-2 py-1 truncate font-mono ${
+                          cell.hot
+                            ? "bg-[#ffb020]/25 outline-2 outline-[#16a34a] font-bold text-zinc-950"
+                            : cell.header
+                            ? "bg-[#e9f5ee] font-bold text-[#14532d] font-sans"
+                            : cell.badge === "ok"
+                            ? "bg-emerald-50 text-emerald-800 font-semibold"
+                            : cell.badge === "warn"
+                            ? "bg-amber-50 text-amber-800 font-semibold"
+                            : cell.badge === "info"
+                            ? "bg-violet-50 text-[#5B21B6] font-semibold"
+                            : "text-zinc-800"
+                        }`}
+                      >
+                        {cell.text}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Optional Embedded Chart / Dashboard Strip */}
+          {scene.excel_chart && (
+            <div className="p-3 bg-[#faf9f7] border-t border-zinc-200 space-y-2">
+              <div className="text-[11px] font-bold text-[#14532d]">{scene.excel_chart.title}</div>
+              <div className="grid grid-cols-4 gap-2">
+                {scene.excel_chart.bars.map((b, bIdx) => (
+                  <div key={bIdx} className="p-2 rounded-lg bg-white border border-zinc-200 space-y-1">
+                    <div className="flex justify-between text-[10px] font-semibold text-zinc-700">
+                      <span className="truncate">{b.label}</span>
+                      <span className="text-[#217346]">{b.value}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-zinc-100 overflow-hidden">
+                      <div className="h-full bg-[#217346] rounded-full" style={{ width: `${b.pct}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Sheet Tabs Strip */}
+          <div className="bg-[#f3f3f3] border-t border-zinc-300 px-3 py-1 flex items-center gap-1.5 text-[11px]">
+            {(scene.sheet_tabs || ["Sheet1"]).map((tab, tIdx) => (
+              <span
+                key={tab}
+                className={`px-2.5 py-0.5 rounded-t border-b-2 ${
+                  tIdx === 0
+                    ? "bg-white border-[#217346] font-bold text-[#217346]"
+                    : "text-zinc-600 border-transparent"
+                }`}
+              >
+                {tab}
+              </span>
+            ))}
+            <span className="ml-auto text-zinc-500 font-medium">Ready</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (scene.kind === "browser") {
     const bp = scene.body_preview || {};
     return (

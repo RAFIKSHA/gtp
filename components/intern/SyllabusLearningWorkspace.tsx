@@ -30,6 +30,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { FlaskScreenWalkthrough } from "@/components/intern/FlaskScreenWalkthrough";
 import { ModuleCompletionPanel } from "@/components/intern/ModuleCompletionPanel";
 import { NumPyVisualDiagrams } from "@/components/intern/NumPyVisualDiagrams";
 import { PythonPracticeLab } from "@/components/intern/PythonPracticeLab";
@@ -870,6 +871,10 @@ export function SyllabusLearningWorkspace({ user }: { user: InternUser }) {
                           </div>
                         )}
                       </div>
+
+                      {lessonData.screen_walkthrough && (
+                        <FlaskScreenWalkthrough walkthrough={lessonData.screen_walkthrough} />
+                      )}
 
                       <div className="flex items-center justify-between">
                         <button

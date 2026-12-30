@@ -1686,3 +1686,11 @@ FLASK_SECTIONS = [
         },
     },
 ]
+
+from apps.internship.flask_walkthroughs import FLASK_SECTION_WALKTHROUGHS  # noqa: E402
+
+for _sec in FLASK_SECTIONS:
+    _slug = _sec["slug"]
+    if _slug in FLASK_SECTION_WALKTHROUGHS:
+        _sec["step"]["lesson_data"]["screen_walkthrough"] = FLASK_SECTION_WALKTHROUGHS[_slug]
+

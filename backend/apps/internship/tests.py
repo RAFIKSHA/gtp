@@ -1174,6 +1174,14 @@ class LmsEcosystemEndToEndTests(TestCase):
         self.assertGreaterEqual(len(sec1_step["lesson_data"]["terminal_commands"]), 1)
         self.assertGreaterEqual(len(sec1_step["lesson_data"]["interview_questions"]), 1)
         self.assertIn("Student Management System", sec1_step["lesson_data"]["project_milestone"])
+        self.assertEqual(len(sec1_step["lesson_data"]["screen_walkthrough"]["steps"]), 14)
+        self.assertTrue(
+            all(
+                len(ch["steps"][0]["lesson_data"]["screen_walkthrough"]["steps"]) >= 2
+                and len(ch["steps"][0]["lesson_data"]["screen_walkthrough"]["code_parts"]) >= 1
+                for ch in st_flask["chapters"]
+            )
+        )
 
         sec7 = st_flask["chapters"][6]
         self.assertEqual(len(sec7["assessment_data"]["mcqs"]), 12)

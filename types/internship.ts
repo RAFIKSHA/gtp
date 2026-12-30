@@ -45,6 +45,77 @@ export interface InternLearningResource {
   description?: string;
 }
 
+export interface InternVisualScreenScene {
+  kind: "desktop_folder" | "vscode" | "browser";
+  folder_name?: string;
+  menu_highlight?: string;
+  dropdown_items?: Array<{ label: string; shortcut?: string; hot?: boolean }>;
+  dropdown_pos?: "file" | "terminal";
+  trust_modal_folder?: string;
+  command_palette?: {
+    query: string;
+    options: Array<{ label: string; hot?: boolean }>;
+  };
+  explorer_root?: string;
+  explorer_empty?: boolean;
+  explorer_files?: Array<{
+    name: string;
+    indent?: number;
+    hot?: boolean;
+    folder?: boolean;
+  }>;
+  open_tab?: string;
+  code_lines?: string[];
+  terminal_lines?: Array<{
+    text: string;
+    tone?: "cmd" | "ok" | "err" | "normal";
+  }>;
+  status_python?: string;
+  url?: string;
+  tab_title?: string;
+  body_preview?: {
+    heading?: string;
+    subtitle?: string;
+    flash?: { text: string; kind: "success" | "error" };
+    badges?: string[];
+    bullets?: string[];
+    form_fields?: Array<{ label: string; placeholder?: string; value?: string }>;
+    submit_label?: string;
+    table_headers?: string[];
+    table_rows?: string[][];
+    raw_lines?: string[];
+  };
+}
+
+export interface InternWalkthroughStep {
+  step_number: number;
+  title: string;
+  bullets: string[];
+  command_or_code?: string;
+  screen?: InternVisualScreenScene;
+  success_check?: string;
+  warning_tip?: string;
+}
+
+export interface InternCodeBreakdownPart {
+  title?: string;
+  code: string;
+  points: Array<{ token: string; meaning: string }>;
+  analogy?: string;
+}
+
+export interface InternScreenWalkthrough {
+  intro_title: string;
+  intro_subtitle: string;
+  prereq_note?: string;
+  disclaimer?: string;
+  steps: InternWalkthroughStep[];
+  code_flow?: string;
+  code_parts?: InternCodeBreakdownPart[];
+  try_yourself?: string[];
+  submit_tip?: string;
+}
+
 export interface InternScreenshotItem {
   url: string;
   title: string;
@@ -93,6 +164,7 @@ export interface InternLessonData {
   important_notes?: string[];
   screenshots?: InternScreenshotItem[];
   practice_activities?: InternPracticeActivity[];
+  screen_walkthrough?: InternScreenWalkthrough;
 }
 
 export interface InternChapterMcq {

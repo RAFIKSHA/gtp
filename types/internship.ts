@@ -133,6 +133,11 @@ export interface InternWalkthroughStep {
     why_it_matters?: string;
   };
   command_or_code?: string;
+  video?: {
+    url: string;
+    title?: string;
+    caption?: string;
+  };
   screen?: InternVisualScreenScene;
   success_check?: string;
   warning_tip?: string;

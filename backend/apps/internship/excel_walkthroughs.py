@@ -222,6 +222,11 @@ EXCEL_DAY_WALKTHROUGHS = {
                     "why_it_matters": "Real datasets mein 1,000+ customers ke first name ya codes alag karne mein Flash Fill ghanto bachata hai.",
                 },
                 "command_or_code": "Flash Fill Shortcut: Ctrl + E",
+                "video": {
+                    "url": "/videos/excel/day1-autofill-flashfill.mp4",
+                    "title": "AutoFill (+) Drag aur Flash Fill (Ctrl + E) — Live Demo",
+                    "caption": "Dekho kaise 101-102 ko neeche drag (+) karne se Roll No fill hote hain aur ek example + Ctrl+E dabate hi sabhi First Names ek second mein nikal aate hain.",
+                },
                 "screen": {
                     "kind": "excel",
                     "tab_title": "Day1_Student_Marks.xlsx",
@@ -274,6 +279,11 @@ EXCEL_DAY_WALKTHROUGHS = {
                     "why_it_matters": "Data Analyst kabhi cell mein final answer haath se type nahi karta — hamesha formula cell reference deta hai.",
                 },
                 "command_or_code": "=SUM(D2:F2)",
+                "video": {
+                    "url": "/videos/excel/day1-sum-formula-autofill.mp4",
+                    "title": "Hardcoded 246 vs Dynamic =SUM(D2:F2) — Live Auto-Update Demo",
+                    "caption": "Dekho Math D2 ko 84 se 89 badalte hi Dynamic =SUM(D2:F2) kaise apne aap 246 se 251 ho jata hai aur Double-Click (+) se sabhi students calculate hote hain.",
+                },
                 "screen": {
                     "kind": "excel",
                     "tab_title": "Day1_Student_Marks.xlsx",

@@ -778,6 +778,34 @@ export function FlaskScreenWalkthrough({
             </div>
           )}
 
+          {st.video && (
+            <div className="rounded-xl overflow-hidden border border-stone-200 bg-[#0f1117] shadow-sm">
+              {st.video.title && (
+                <div className="px-4 py-2 bg-[#181a24] border-b border-zinc-800 flex items-center justify-between text-xs font-semibold text-zinc-100">
+                  <span>▶ {st.video.title}</span>
+                  <span className="px-2 py-0.5 rounded bg-violet-600 text-[10px] font-bold uppercase tracking-wider">
+                    Animated Demo
+                  </span>
+                </div>
+              )}
+              <video
+                src={st.video.url}
+                controls
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                className="w-full aspect-video bg-[#0f1117] block"
+              />
+              {st.video.caption && (
+                <div className="px-4 py-2 bg-[#181a24] border-t border-zinc-800 text-xs text-zinc-300 leading-relaxed">
+                  {st.video.caption}
+                </div>
+              )}
+            </div>
+          )}
+
           {st.screen && <ScreenIllustration scene={st.screen} />}
 
           {st.success_check && (

@@ -707,6 +707,54 @@ export function FlaskScreenWalkthrough({
             ))}
           </ul>
 
+          {st.detail_notes && st.detail_notes.length > 0 && (
+            <div className="p-4 rounded-xl bg-[#faf9f7] border border-[#e6e3df] space-y-2 text-xs sm:text-sm text-zinc-700">
+              {st.detail_notes.map((dn, dIdx) => (
+                <p key={dIdx} className="leading-relaxed">
+                  {dn}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {st.before_after && (
+            <div className="rounded-xl border border-stone-200 bg-[#FAF9F7] p-4 space-y-3">
+              {st.before_after.title && (
+                <div className="text-xs font-bold uppercase tracking-wider text-[#6D28D9]">
+                  {st.before_after.title}
+                </div>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-lg bg-rose-50/80 border border-rose-200 p-3 space-y-1.5">
+                  <div className="font-bold text-rose-800">
+                    ❌ {st.before_after.before_title}
+                  </div>
+                  <ul className="space-y-1 text-rose-950 font-mono text-[11.5px]">
+                    {st.before_after.before_items.map((item, bIdx) => (
+                      <li key={bIdx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-lg bg-emerald-50/80 border border-emerald-200 p-3 space-y-1.5">
+                  <div className="font-bold text-emerald-800">
+                    ✅ {st.before_after.after_title}
+                  </div>
+                  <ul className="space-y-1 text-emerald-950 font-mono text-[11.5px]">
+                    {st.before_after.after_items.map((item, aIdx) => (
+                      <li key={aIdx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              {st.before_after.why_it_matters && (
+                <p className="text-xs text-zinc-700 leading-relaxed bg-white border border-stone-200 rounded-lg px-3 py-2">
+                  <strong className="text-zinc-900">Samjho kya badla:</strong>{" "}
+                  {st.before_after.why_it_matters}
+                </p>
+              )}
+            </div>
+          )}
+
           {st.command_or_code && (
             <div className="relative bg-[#11121a] text-[#4ade80] rounded-xl px-4 py-3 pr-24 font-mono text-xs overflow-x-auto whitespace-pre leading-relaxed">
               <button

@@ -123,6 +123,15 @@ export interface InternWalkthroughStep {
   step_number: number;
   title: string;
   bullets: string[];
+  detail_notes?: string[];
+  before_after?: {
+    title?: string;
+    before_title: string;
+    before_items: string[];
+    after_title: string;
+    after_items: string[];
+    why_it_matters?: string;
+  };
   command_or_code?: string;
   screen?: InternVisualScreenScene;
   success_check?: string;

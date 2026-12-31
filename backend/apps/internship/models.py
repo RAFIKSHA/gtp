@@ -365,6 +365,33 @@ class InternChapterAssessmentAttempt(models.Model):
 # -----------------------------------------------------------------------------
 # PROJECT-BASED DAILY INTERNSHIP TASK MANAGEMENT
 # -----------------------------------------------------------------------------
+class ProjectFolder(models.Model):
+    """Folder container to organize reusable InternProjects by domain/cohort (e.g., Python, Data Science, Web Dev)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=160)
+    slug = models.SlugField(max_length=180, unique=True)
+    description = models.TextField(blank=True, default="")
+    color = models.CharField(max_length=32, blank=True, default="violet")
+    order_index = models.PositiveIntegerField(default=1, db_index=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        InternProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_project_folders",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["order_index", "name"]
+
+    def __str__(self):
+        return self.name
+
+
 class InternProject(models.Model):
     """Reusable project container with its own ordered day-wise task sequence."""
 
@@ -380,6 +407,13 @@ class InternProject(models.Model):
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    folder = models.ForeignKey(
+        ProjectFolder,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="projects",
+    )
     stack = models.ForeignKey(
         "TechnologyStack",
         on_delete=models.SET_NULL,

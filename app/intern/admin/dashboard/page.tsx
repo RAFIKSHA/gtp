@@ -2,38 +2,27 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  BarChart3,
   BookOpen,
   Calendar,
-  ClipboardCheck,
-  Code2,
   FolderKanban,
-  Layers,
   Loader2,
   PanelRightClose,
   PanelRightOpen,
-  Rocket,
-  Share2,
   Shield,
   Users,
+  X,
 } from "lucide-react";
 import { InternShell } from "@/components/intern/InternShell";
-import { AdminCurriculumTab } from "@/components/intern/admin/AdminCurriculumTab";
-import { AdminCodingProblemsTab } from "@/components/intern/admin/AdminCodingProblemsTab";
-import { AdminDailyAndLinkedInReviewsTab } from "@/components/intern/admin/AdminDailyAndLinkedInReviewsTab";
-import { AdminProjectsTab } from "@/components/intern/admin/AdminProjectsTab";
-import { AdminQuickAssignTab } from "@/components/intern/admin/AdminQuickAssignTab";
+import { AdminCoursesConnectTab } from "@/components/intern/admin/AdminCoursesConnectTab";
+import { AdminFoldersProjectsTab } from "@/components/intern/admin/AdminFoldersProjectsTab";
+import { AdminInternsDirectoryTab } from "@/components/intern/admin/AdminInternsDirectoryTab";
+import { AdminRecordsAndReviewsTab } from "@/components/intern/admin/AdminRecordsAndReviewsTab";
 import { AdminSideInternPreview } from "@/components/intern/admin/AdminSideInternPreview";
-import { AdminStudentsTab } from "@/components/intern/admin/AdminStudentsTab";
 import { AdminStudentWorkspaceTab } from "@/components/intern/admin/AdminStudentWorkspaceTab";
-import { AdminSubmissionsTab } from "@/components/intern/admin/AdminSubmissionsTab";
-import { AdminTasksAndPointsTab } from "@/components/intern/admin/AdminTasksAndPointsTab";
 import { internApiFetch } from "@/lib/intern/api";
 import type { AdminLmsOverviewResponse } from "@/types/internship";
 
-type MainTab = "review" | "assign" | "syllabus" | "projects" | "students";
-type ReviewSubTab = "project_days" | "daily_work" | "linkedin" | "steps";
-type StudentSetupSubTab = "list" | "planner" | "problems" | "reports" | "leaderboard";
+type MainTab = "interns" | "courses" | "projects" | "records";
 
 interface AdminOverviewResponse {
   metrics: {
@@ -50,10 +39,11 @@ interface AdminOverviewResponse {
 }
 
 function AdminConsoleContent() {
-  const [mainTab, setMainTab] = useState<MainTab>("review");
-  const [reviewSub, setReviewSub] = useState<ReviewSubTab>("project_days");
-  const [studentSub, setStudentSub] = useState<StudentSetupSubTab>("list");
-  const [workspaceStudentId, setWorkspaceStudentId] = useState<string | null>(null);
+  const [mainTab, setMainTab] = useState<MainTab>("interns");
+  const [selectedInternIds, setSelectedInternIds] = useState<string[]>([]);
+  const [recordsSubTab, setRecordsSubTab] = useState<"records" | "approvals">("records");
+  const [focusedRecordInternId, setFocusedRecordInternId] = useState<string | null>(null);
+  const [plannerInternId, setPlannerInternId] = useState<string | null>(null);
 
   const [sidePreviewOpen, setSidePreviewOpen] = useState(false);
   const [sidePreviewInternId, setSidePreviewInternId] = useState<string | null>(null);
@@ -81,15 +71,15 @@ function AdminConsoleContent() {
     loadOverview();
   }, [loadOverview]);
 
-  const openStudentWorkspace = (studentId: string) => {
-    setWorkspaceStudentId(studentId);
-    setMainTab("students");
-    setStudentSub("planner");
-  };
-
   const openSidePreviewFor = (internId?: string | null) => {
     setSidePreviewInternId(internId ?? "");
     setSidePreviewOpen(true);
+  };
+
+  const openInternRecord = (internId: string) => {
+    setFocusedRecordInternId(internId);
+    setRecordsSubTab("records");
+    setMainTab("records");
   };
 
   const m = lmsOverview?.metrics;
@@ -103,13 +93,22 @@ function AdminConsoleContent() {
     id: MainTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
+    badge?: number | string;
   }> = [
-    { id: "review", label: "Review Work", icon: ClipboardCheck, badge: totalPendingReviews },
-    { id: "assign", label: "Daily Learning & Assign", icon: Rocket },
-    { id: "syllabus", label: "Syllabus Subjects", icon: BookOpen },
-    { id: "projects", label: "Projects & Locks", icon: FolderKanban },
-    { id: "students", label: "Students & Setup", icon: Users },
+    {
+      id: "interns",
+      label: "Interns (100+)",
+      icon: Users,
+      badge: selectedInternIds.length > 0 ? `${selectedInternIds.length} sel` : undefined,
+    },
+    { id: "courses", label: "Courses & Connect", icon: BookOpen },
+    { id: "projects", label: "Projects & Folders", icon: FolderKanban },
+    {
+      id: "records",
+      label: "Records & Approvals",
+      icon: Calendar,
+      badge: totalPendingReviews > 0 ? totalPendingReviews : undefined,
+    },
   ];
 
   return (
@@ -122,24 +121,24 @@ function AdminConsoleContent() {
     >
       <div className={sidePreviewOpen ? "grid grid-cols-1 xl:grid-cols-12 gap-6 items-start" : ""}>
         <div className={sidePreviewOpen ? "xl:col-span-7 space-y-6 min-w-0" : "space-y-6"}>
-          {/* Clean Simple Admin Header */}
+          {/* Clean Connected Admin Header */}
           <section className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EA580C]">
                 <Shield className="w-4 h-4" />
-                <span>Admin Control Panel</span>
+                <span>Internship Admin Console</span>
               </div>
               <h1 className="font-intern-serif text-2xl sm:text-3xl font-bold text-slate-900">
-                Internship Management
+                Cohort, Course &amp; Project Hub
               </h1>
               <p className="text-sm text-slate-600">
-                Assign days & content once in Quick Assign, then review and unlock progress here.
+                Select interns or batches once, connect courses or folder-organized projects in 1 click, and inspect weekly/monthly dated records.
               </p>
               <div className="pt-1 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setSidePreviewOpen((prev) => !prev)}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                     sidePreviewOpen
                       ? "bg-[#12131A] text-white"
                       : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
@@ -153,7 +152,7 @@ function AdminConsoleContent() {
                   ) : (
                     <>
                       <PanelRightOpen className="w-4 h-4" />
-                      <span>Open Intern View on Side</span>
+                      <span>Live Intern Side View</span>
                     </>
                   )}
                 </button>
@@ -168,23 +167,23 @@ function AdminConsoleContent() {
                   <div className="text-xs font-semibold text-slate-500">Interns</div>
                   <div className="text-2xl font-bold text-slate-900 mt-0.5">{m.active_interns}</div>
                 </div>
-                <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200">
-                  <div className="text-xs font-semibold text-amber-800">To Review</div>
-                  <div className="text-2xl font-bold text-amber-900 mt-0.5">{totalPendingReviews}</div>
-                </div>
                 <div className="px-4 py-3 rounded-xl bg-violet-50 border border-violet-200">
                   <div className="text-xs font-semibold text-[#6D28D9]">Projects</div>
                   <div className="text-2xl font-bold text-slate-900 mt-0.5">{m.total_projects}</div>
                 </div>
+                <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200">
+                  <div className="text-xs font-semibold text-amber-800">Pending Reviews</div>
+                  <div className="text-2xl font-bold text-amber-900 mt-0.5">{totalPendingReviews}</div>
+                </div>
                 <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                  <div className="text-xs font-semibold text-emerald-700">Approved</div>
+                  <div className="text-xs font-semibold text-emerald-700">Approval Rate</div>
                   <div className="text-2xl font-bold text-emerald-900 mt-0.5">{m.completion_rate}%</div>
                 </div>
               </div>
             ) : null}
           </section>
 
-          {/* Clean 5-Tab Bar with Large Fonts */}
+          {/* Connected 4-Tab Navigation */}
           <nav className="bg-white rounded-2xl border border-slate-200 p-2 flex flex-wrap gap-2">
             {mainTabs.map((tab) => {
               const Icon = tab.icon;
@@ -202,7 +201,7 @@ function AdminConsoleContent() {
                 >
                   <Icon className="w-4 h-4" />
                   <span>{tab.label}</span>
-                  {typeof tab.badge === "number" && tab.badge > 0 && (
+                  {tab.badge !== undefined && (
                     <span
                       className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                         active ? "bg-white/20 text-white" : "bg-amber-100 text-amber-900"
@@ -216,144 +215,51 @@ function AdminConsoleContent() {
             })}
           </nav>
 
-          {/* TAB 1: REVIEW WORK (DEFAULT) */}
-          {mainTab === "review" && (
-            <div className="space-y-5">
-              <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap gap-2">
-                {[
-                  {
-                    id: "project_days" as const,
-                    label: "Project Day Submissions",
-                    icon: FolderKanban,
-                    count: m?.pending_project_reviews,
-                  },
-                  {
-                    id: "daily_work" as const,
-                    label: "Daily Screenshots",
-                    icon: ClipboardCheck,
-                    count: m?.pending_daily_submissions,
-                  },
-                  {
-                    id: "linkedin" as const,
-                    label: "LinkedIn Posts",
-                    icon: Share2,
-                    count: m?.pending_linkedin_reviews,
-                  },
-                  {
-                    id: "steps" as const,
-                    label: "Practice Step Proofs",
-                    icon: BookOpen,
-                    count: overview?.metrics.pending_step_submissions,
-                  },
-                ].map((sub) => {
-                  const Icon = sub.icon;
-                  const active = reviewSub === sub.id;
-                  return (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      onClick={() => setReviewSub(sub.id)}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
-                        active ? "bg-[#12131A] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span>{sub.label}</span>
-                      {typeof sub.count === "number" && sub.count > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-bold">
-                          {sub.count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {reviewSub === "project_days" && (
-                <AdminProjectsTab initialSubView="reviews" onChanged={loadOverview} />
-              )}
-              {reviewSub === "daily_work" && (
-                <AdminDailyAndLinkedInReviewsTab mode="daily" onChanged={loadOverview} />
-              )}
-              {reviewSub === "linkedin" && (
-                <AdminDailyAndLinkedInReviewsTab mode="linkedin" onChanged={loadOverview} />
-              )}
-              {reviewSub === "steps" && <AdminSubmissionsTab onChanged={loadOverview} />}
-            </div>
-          )}
-
-          {/* TAB 2: DAILY LEARNING & ASSIGN (SYLLABUS + TIMING + PROJECT TRACKS) */}
-          {mainTab === "assign" && (
-            <AdminQuickAssignTab
+          {/* TAB 1: 100+ INTERNS DIRECTORY */}
+          {mainTab === "interns" && (
+            <AdminInternsDirectoryTab
+              selectedInternIds={selectedInternIds}
+              onSelectionChange={setSelectedInternIds}
               onChanged={loadOverview}
-              onDoneGoToReview={() => {
-                setMainTab("review");
-                setReviewSub("project_days");
-              }}
+              onConnectCourseForSelected={() => setMainTab("courses")}
+              onConnectProjectForSelected={() => setMainTab("projects")}
+              onOpenInternRecord={openInternRecord}
+              onOpenWorkspace={(sid) => setPlannerInternId(sid)}
+              onPreviewIntern={(sid) => openSidePreviewFor(sid)}
             />
           )}
 
-          {/* TAB 3: SYLLABUS SUBJECTS (01-15 VISIBILITY, SEQUENCE, CHAPTERS & STEPS) */}
-          {mainTab === "syllabus" && <AdminCurriculumTab onChanged={loadOverview} />}
-
-          {/* TAB 4: PROJECTS & SESSION LOCKS */}
-          {mainTab === "projects" && (
-            <AdminProjectsTab initialSubView="projects" onChanged={loadOverview} />
+          {/* TAB 2: SIMPLE COURSES & 1-CLICK CONNECTION */}
+          {mainTab === "courses" && (
+            <AdminCoursesConnectTab
+              selectedInternIds={selectedInternIds}
+              onSelectionChange={setSelectedInternIds}
+              onChanged={loadOverview}
+            />
           )}
 
-          {/* TAB 5: STUDENTS, DAY-WISE PLANNER, CODING PROBLEMS & POINTS */}
-          {mainTab === "students" && (
-            <div className="space-y-5">
-              <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap gap-2">
-                {[
-                  { id: "list" as const, label: "Students", icon: Users },
-                  { id: "planner" as const, label: "Day-Wise Planner (360°)", icon: Calendar },
-                  { id: "problems" as const, label: "Coding Problems", icon: Code2 },
-                  { id: "leaderboard" as const, label: "Points & Leaderboard", icon: Shield },
-                  { id: "reports" as const, label: "Reports", icon: BarChart3 },
-                ].map((sub) => {
-                  const Icon = sub.icon;
-                  const active = studentSub === sub.id;
-                  return (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      onClick={() => setStudentSub(sub.id)}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold cursor-pointer ${
-                        active ? "bg-[#12131A] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      <span>{sub.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          {/* TAB 3: PROJECT FOLDERS -> PROJECTS -> CONNECT */}
+          {mainTab === "projects" && (
+            <AdminFoldersProjectsTab
+              selectedInternIds={selectedInternIds}
+              onSelectionChange={setSelectedInternIds}
+              onChanged={loadOverview}
+            />
+          )}
 
-              {studentSub === "list" && (
-                <AdminStudentsTab
-                  onChanged={loadOverview}
-                  onOpenWorkspace={(sid) => openStudentWorkspace(sid)}
-                  onPreviewIntern={(sid) => openSidePreviewFor(sid)}
-                />
-              )}
-              {studentSub === "planner" && (
-                <AdminStudentWorkspaceTab
-                  initialStudentId={workspaceStudentId}
-                  initialSubTab="planner"
-                  onChanged={loadOverview}
-                />
-              )}
-              {studentSub === "problems" && <AdminCodingProblemsTab onChanged={loadOverview} />}
-              {studentSub === "leaderboard" && <AdminTasksAndPointsTab onChanged={loadOverview} />}
-              {studentSub === "reports" && (
-                <AdminDailyAndLinkedInReviewsTab
-                  mode="reports"
-                  onOpenStudentWorkspace={(sid) => openStudentWorkspace(sid)}
-                  onChanged={loadOverview}
-                />
-              )}
-            </div>
+          {/* TAB 4: WEEKLY & MONTHLY DATED RECORDS + APPROVALS */}
+          {mainTab === "records" && (
+            <AdminRecordsAndReviewsTab
+              initialSubTab={recordsSubTab}
+              initialInternId={focusedRecordInternId}
+              pendingCounts={{
+                project: m?.pending_project_reviews || 0,
+                daily: m?.pending_daily_submissions || 0,
+                linkedin: m?.pending_linkedin_reviews || 0,
+                steps: overview?.metrics.pending_step_submissions || 0,
+              }}
+              onChanged={loadOverview}
+            />
           )}
         </div>
 
@@ -369,6 +275,37 @@ function AdminConsoleContent() {
           </div>
         )}
       </div>
+
+      {/* Individual Day-Wise Planner Modal (Optional Manual Override) */}
+      {plannerInternId && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"
+          onClick={() => setPlannerInternId(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FAF9F7] rounded-2xl border border-slate-200 max-w-6xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-base font-bold text-slate-900">
+                Individual Day-Wise Schedule Override
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPlannerInternId(null)}
+                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <AdminStudentWorkspaceTab
+              initialStudentId={plannerInternId}
+              initialSubTab="planner"
+              onChanged={loadOverview}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

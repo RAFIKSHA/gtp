@@ -3,6 +3,7 @@ import re
 import uuid
 
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import status
@@ -21,6 +22,7 @@ from apps.internship.models import (
     InternProject,
     ProjectAssignment,
     ProjectDailyTask,
+    ProjectFolder,
     ProjectSubmissionAttachment,
     ProjectTaskChecklist,
     ProjectTaskProgress,
@@ -32,6 +34,7 @@ from apps.internship.project_serializers import (
     InternProjectSerializer,
     ProjectAssignmentSummarySerializer,
     ProjectDailyTaskAdminSerializer,
+    ProjectFolderSerializer,
     ProjectTaskChecklistSerializer,
     ProjectTaskSubmissionSerializer,
 )
@@ -41,6 +44,20 @@ from apps.internship.services import record_points_transaction, store_intern_scr
 # -----------------------------------------------------------------------------
 # HELPERS & SYNCHRONIZATION
 # -----------------------------------------------------------------------------
+def _unique_folder_slug(name: str, exclude_id=None) -> str:
+    base = slugify(name)[:160] or f"folder-{uuid.uuid4().hex[:8]}"
+    candidate = base
+    counter = 1
+    while True:
+        qs = ProjectFolder.objects.filter(slug=candidate)
+        if exclude_id:
+            qs = qs.exclude(id=exclude_id)
+        if not qs.exists():
+            return candidate
+        counter += 1
+        candidate = f"{base}-{counter}"
+
+
 def _unique_project_slug(name: str, exclude_id=None) -> str:
     base = slugify(name)[:200] or f"project-{uuid.uuid4().hex[:8]}"
     candidate = base
@@ -323,17 +340,100 @@ def _next_day_context(assignment: ProjectAssignment, current_task: ProjectDailyT
 
 
 # -----------------------------------------------------------------------------
-# ADMIN PROJECT & DAILY TASK MANAGEMENT ENDPOINTS
+# ADMIN PROJECT FOLDERS & PROJECT MANAGEMENT ENDPOINTS
 # -----------------------------------------------------------------------------
+@api_view(["GET", "POST"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+def admin_project_folders_list_create(request):
+    if request.method == "GET":
+        folders = ProjectFolder.objects.annotate(_projects_count=Count("projects")).order_by(
+            "order_index", "name"
+        )
+        unfiled_count = InternProject.objects.filter(folder__isnull=True).count()
+        return Response(
+            {
+                "folders": ProjectFolderSerializer(folders, many=True).data,
+                "unfiled_count": unfiled_count,
+                "total_projects": InternProject.objects.count(),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    name = (request.data.get("name") or "").strip()
+    if not name:
+        return Response({"detail": "Folder name is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+    order_val = ProjectFolder.objects.count() + 1
+    if request.data.get("order_index"):
+        try:
+            order_val = max(1, int(request.data.get("order_index")))
+        except (TypeError, ValueError):
+            pass
+
+    folder = ProjectFolder.objects.create(
+        name=name[:160],
+        slug=_unique_folder_slug(name),
+        description=(request.data.get("description") or "").strip(),
+        color=(request.data.get("color") or "violet").strip()[:32] or "violet",
+        order_index=order_val,
+        is_active=bool(request.data.get("is_active", True)),
+        created_by=request.intern_profile,
+    )
+    return Response({"folder": ProjectFolderSerializer(folder).data}, status=status.HTTP_201_CREATED)
+
+
+@api_view(["PATCH", "DELETE"])
+@authentication_classes([InternshipJWTAuthentication])
+@permission_classes([IsInternAdmin])
+def admin_project_folder_detail(request, folder_id):
+    folder = ProjectFolder.objects.filter(id=folder_id).first()
+    if not folder:
+        return Response({"detail": "Project folder not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == "DELETE":
+        with transaction.atomic():
+            InternProject.objects.filter(folder=folder).update(folder=None)
+            folder.delete()
+        return Response(
+            {"detail": "Folder deleted. Existing projects were moved to Unfiled."},
+            status=status.HTTP_200_OK,
+        )
+
+    if "name" in request.data:
+        new_name = (request.data.get("name") or "").strip()
+        if new_name:
+            folder.name = new_name[:160]
+            folder.slug = _unique_folder_slug(new_name, exclude_id=folder.id)
+    if "description" in request.data:
+        folder.description = (request.data.get("description") or "").strip()
+    if "color" in request.data:
+        folder.color = (request.data.get("color") or "violet").strip()[:32] or "violet"
+    if "order_index" in request.data:
+        try:
+            folder.order_index = max(1, int(request.data.get("order_index")))
+        except (TypeError, ValueError):
+            pass
+    if "is_active" in request.data:
+        folder.is_active = bool(request.data.get("is_active"))
+    folder.save()
+    return Response({"folder": ProjectFolderSerializer(folder).data}, status=status.HTTP_200_OK)
+
+
 @api_view(["GET", "POST"])
 @authentication_classes([InternshipJWTAuthentication])
 @permission_classes([IsInternAdmin])
 def admin_projects_list_create(request):
     if request.method == "GET":
-        projects = InternProject.objects.prefetch_related(
+        folder_filter = (request.GET.get("folder") or "").strip()
+        projects = InternProject.objects.select_related("folder", "stack").prefetch_related(
             "daily_tasks__checklist_items",
             "assignments__intern__user",
         ).order_by("-created_at")
+        if folder_filter == "unfiled":
+            projects = projects.filter(folder__isnull=True)
+        elif folder_filter:
+            projects = projects.filter(folder_id=folder_filter)
 
         out = []
         for proj in projects:
@@ -386,6 +486,8 @@ def admin_projects_list_create(request):
     if initial_tasks and "duration_days" not in request.data:
         duration_days = len(initial_tasks)
 
+    folder_id = request.data.get("folder") or None
+    folder = ProjectFolder.objects.filter(id=folder_id).first() if folder_id else None
     stack_id = request.data.get("stack") or None
     stack = TechnologyStack.objects.filter(id=stack_id).first() if stack_id else None
     difficulty_level = (request.data.get("difficulty_level") or "beginner").strip().lower()
@@ -394,6 +496,7 @@ def admin_projects_list_create(request):
 
     with transaction.atomic():
         project = InternProject.objects.create(
+            folder=folder,
             stack=stack,
             name=name,
             slug=_unique_project_slug(name),
@@ -473,6 +576,9 @@ def admin_project_detail(request, project_id):
     for json_field in ("required_technologies", "features_to_implement", "reference_materials"):
         if json_field in request.data and isinstance(request.data[json_field], list):
             setattr(project, json_field, request.data[json_field])
+    if "folder" in request.data:
+        fid = request.data.get("folder")
+        project.folder = ProjectFolder.objects.filter(id=fid).first() if fid else None
     if "stack" in request.data:
         sid = request.data.get("stack")
         project.stack = TechnologyStack.objects.filter(id=sid).first() if sid else None
@@ -685,17 +791,39 @@ def admin_project_assign_interns(request, project_id):
     if not project:
         return Response({"detail": "Project not found."}, status=status.HTTP_404_NOT_FOUND)
 
-    intern_ids = request.data.get("intern_ids")
-    if not isinstance(intern_ids, list):
-        return Response({"detail": "intern_ids list is required."}, status=status.HTTP_400_BAD_REQUEST)
+    intern_ids = request.data.get("intern_ids") or []
+    batches = request.data.get("batches") or []
+    tracks = request.data.get("tracks") or []
+    assign_all = bool(request.data.get("assign_all", False))
+
+    if not assign_all and not intern_ids and not batches and not tracks:
+        return Response(
+            {"detail": "Provide intern_ids, batches, tracks, or assign_all=true."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     mode = (request.data.get("mode") or "add").strip().lower()
     start_date = request.data.get("start_date") or project.start_date
     if start_date == "":
         start_date = None
+    due_date = request.data.get("due_date") or None
+    if due_date == "":
+        due_date = None
 
     with transaction.atomic():
-        interns = list(InternProfile.objects.filter(id__in=intern_ids, role="student"))
+        qs = InternProfile.objects.filter(role="student")
+        if not assign_all:
+            from django.db.models import Q
+
+            q_filter = Q()
+            if intern_ids:
+                q_filter |= Q(id__in=intern_ids)
+            if batches:
+                q_filter |= Q(batch__in=batches)
+            if tracks:
+                q_filter |= Q(track__in=tracks)
+            qs = qs.filter(q_filter).distinct()
+        interns = list(qs)
         target_ids = {i.id for i in interns}
 
         if mode == "sync":
@@ -703,14 +831,25 @@ def admin_project_assign_interns(request, project_id):
 
         assignments = []
         for intern in interns:
-            asn, _ = ProjectAssignment.objects.get_or_create(
+            asn, created = ProjectAssignment.objects.get_or_create(
                 project=project,
                 intern=intern,
                 defaults={
                     "start_date": start_date,
+                    "due_date": due_date,
                     "assigned_by": request.intern_profile,
                 },
             )
+            if not created and (start_date or due_date):
+                updated_fields = []
+                if start_date and asn.start_date != start_date:
+                    asn.start_date = start_date
+                    updated_fields.append("start_date")
+                if due_date and asn.due_date != due_date:
+                    asn.due_date = due_date
+                    updated_fields.append("due_date")
+                if updated_fields:
+                    asn.save(update_fields=[*updated_fields, "updated_at"])
             sync_assignment_progress(asn)
             assignments.append(asn)
 

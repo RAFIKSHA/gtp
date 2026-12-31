@@ -4,11 +4,36 @@ from apps.internship.models import (
     InternProject,
     ProjectAssignment,
     ProjectDailyTask,
+    ProjectFolder,
     ProjectSubmissionAttachment,
     ProjectTaskChecklist,
     ProjectTaskProgress,
     ProjectTaskSubmission,
 )
+
+
+class ProjectFolderSerializer(serializers.ModelSerializer):
+    projects_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProjectFolder
+        fields = [
+            "id",
+            "name",
+            "slug",
+            "description",
+            "color",
+            "order_index",
+            "is_active",
+            "projects_count",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_projects_count(self, obj):
+        if hasattr(obj, "_projects_count"):
+            return obj._projects_count
+        return obj.projects.count()
 
 
 class ProjectTaskChecklistSerializer(serializers.ModelSerializer):
@@ -83,12 +108,15 @@ class ProjectTaskSubmissionSerializer(serializers.ModelSerializer):
 
 class InternProjectSerializer(serializers.ModelSerializer):
     daily_tasks = ProjectDailyTaskAdminSerializer(many=True, read_only=True)
+    folder_name = serializers.CharField(source="folder.name", read_only=True, default=None)
     stack_name = serializers.CharField(source="stack.name", read_only=True, default=None)
 
     class Meta:
         model = InternProject
         fields = [
             "id",
+            "folder",
+            "folder_name",
             "stack",
             "stack_name",
             "name",

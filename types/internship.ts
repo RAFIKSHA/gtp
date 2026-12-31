@@ -542,8 +542,23 @@ export interface ProjectAssignmentSummary {
   } | null;
 }
 
+export interface ProjectFolderItem {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  color: string;
+  order_index: number;
+  is_active: boolean;
+  projects_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface InternProjectAdmin {
   id: string;
+  folder?: string | null;
+  folder_name?: string | null;
   stack?: string | null;
   stack_name?: string | null;
   name: string;
@@ -979,4 +994,135 @@ export interface AdminLmsOverviewResponse {
     batches: string[];
     students: Array<{ id: string; full_name: string; username: string; batch: string }>;
   };
+}
+
+export interface InternRecordSummaryRow {
+  intern_id: string;
+  full_name: string;
+  username: string;
+  email: string;
+  track: string;
+  batch: string;
+  is_active: boolean;
+  total_points: number;
+  assigned_subjects_count: number;
+  assigned_projects_count: number;
+  period_summary: {
+    scheduled_days: number;
+    active_dates_count: number;
+    last_active_date: string | null;
+    daily_total: number;
+    daily_approved: number;
+    daily_pending: number;
+    project_total: number;
+    project_approved: number;
+    project_pending: number;
+    step_total: number;
+    step_approved: number;
+    linkedin_count: number;
+    points_earned: number;
+  };
+}
+
+export interface AdminInternRecordsResponse {
+  period: "weekly" | "monthly" | "custom";
+  start_date: string;
+  end_date: string;
+  total_interns: number;
+  filters: {
+    batches: string[];
+    tracks: string[];
+  };
+  records: InternRecordSummaryRow[];
+}
+
+export interface InternDatedDayRecord {
+  date: string;
+  weekday: string;
+  is_today: boolean;
+  scheduled: Array<{
+    day_number: number;
+    title: string;
+    subject_title: string | null;
+    chapters: string[];
+    start_time: string;
+    end_time: string;
+    project_name: string | null;
+  }>;
+  daily_submissions: Array<{
+    id: string;
+    day_number: number;
+    status: string;
+    learning_summary: string;
+    project_work_summary: string;
+    screenshot_url: string;
+    points_awarded: number;
+    submitted_at: string;
+  }>;
+  project_submissions: Array<{
+    id: string;
+    project_name: string;
+    day_number: number;
+    task_title: string;
+    status: string;
+    work_summary: string;
+    points_awarded: number;
+    attachments: string[];
+    submitted_at: string;
+  }>;
+  step_submissions: Array<{
+    id: string;
+    module_title: string;
+    chapter_title: string;
+    step_title: string;
+    status: string;
+    screenshot_url: string;
+    points_awarded: number;
+    submitted_at: string;
+  }>;
+  linkedin_submissions: Array<{
+    id: string;
+    day_number: number;
+    post_url: string;
+    learning_summary: string;
+    status: string;
+    points_awarded: number;
+    submitted_at: string;
+  }>;
+  points_transactions: Array<{
+    id: string;
+    amount: number;
+    reason: string;
+    source_type: string;
+    created_at: string;
+  }>;
+  day_points: number;
+}
+
+export interface AdminStudentRecordsDetailResponse {
+  period: "weekly" | "monthly" | "custom";
+  start_date: string;
+  end_date: string;
+  intern: InternUser;
+  assigned_projects: Array<{
+    assignment_id: string;
+    project_id: string;
+    project_name: string;
+    folder_name: string | null;
+    status: string;
+    start_date: string | null;
+  }>;
+  assigned_subjects: Array<{
+    subject_id: string;
+    title: string;
+  }>;
+  totals: {
+    scheduled_days: number;
+    daily_submissions: number;
+    project_submissions: number;
+    step_submissions: number;
+    linkedin_submissions: number;
+    points_earned: number;
+  };
+  days: InternDatedDayRecord[];
 }
